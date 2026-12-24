@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sylhet Dental Supply - Billing & Inventory</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #d4dce6;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #16a34a;
+      --info: #2563eb;
+      --radius: 10px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* Topbar (Green line: wider text area) */
+    .topbar {
+      background: linear-gradient(90deg, #4472c4 0%, #4472c4 50%, #ed7d31 50%, #ed7d31 100%);
+      color: #fff; padding: 12px 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      position: sticky; top: 0; z-index: 500;
+      border-bottom: 3px solid #0f172a;
+      box-shadow: 0 4px 14px rgba(2, 6, 23, 0.22);
+    }
+    .brand-wrap { flex: 1; min-width: 0; text-align: center; }
+    .brand {
+      font-size: 28px; font-weight: 900; color: #ffffff;
+      letter-spacing: 1.5px; line-height: 1.1; text-transform: uppercase;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-sub { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+
+    .menu-trigger {
+      background: #1e293b; color: #fff; border: 1.5px solid #2dd4bf;
+      width: 42px; height: 42px; border-radius: 8px; font-size: 22px; line-height: 1;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: 0.2s; flex-shrink: 0;
+    }
+    .menu-trigger:hover { background: var(--primary); transform: translateY(-1px); }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.5);
+      display: none; z-index: 900;
+    }
+    .drawer-backdrop.show { display: block; }
+    .drawer {
+      position: fixed; top: 0; right: -280px; width: 264px; height: 100vh;
+      background: #0f172a; color: #fff; padding: 20px 14px;
+      display: flex; flex-direction: column; z-index: 950;
+      transition: right 0.22s ease; border-left: 2px solid #14b8a6;
+      box-shadow: -6px 0 24px rgba(0,0,0,0.3);
+    }
+    .drawer.open { right: 0; }
+    .drawer-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 14px; border-bottom: 1px solid #334155; margin-bottom: 14px;
+    }
+    .drawer-title { font-size: 15px; font-weight: 700; color: #5eead4; }
+    .close-drawer {
+      background: transparent; border: none; color: #cbd5e1; font-size: 22px; cursor: pointer;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      color: #cbd5e1; padding: 11px 14px; border-radius: 8px; margin-bottom: 6px;
+      cursor: pointer; font-size: 14px; font-weight: 500; transition: 0.18s;
+    }
+    .nav-btn:hover, .nav-btn.active {
+      background: var(--primary); color: #fff; border-color: #2dd4bf;
+    }
+    .drawer-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid #334155; }
+
+    /* Main Workspace (Red lines: edge-to-edge clean fill) */
+    .main { width: 100%; max-width: none; margin: 0; padding: 10px 12px 24px 12px; }
+    .page-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 10px;
+      padding: 9px 14px; background: #fff; border: 1.5px solid var(--border);
+      border-left: 5px solid var(--primary); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .page-title { font-size: 19px; font-weight: 800; margin: 0; color: #0f172a; }
+    .shortcut-pill {
+      font-size: 12px; color: #0f766e; background: #ccfbf1;
+      border: 1px solid #5eead4; padding: 4px 10px; border-radius: 999px; font-weight: 600;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .toast-banner {
+      display: none; margin-bottom: 10px; padding: 10px 14px; border-radius: 8px;
+      background: #dcfce7; border: 1.5px solid #22c55e; color: #14532d;
+      font-weight: 700; font-size: 13.5px;
+    }
+    .toast-banner.show { display: flex; justify-content: space-between; align-items: center; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi-card {
+      background: var(--card); padding: 14px 16px; border-radius: var(--radius);
+      border: 1.5px solid var(--border); border-top: 3.5px solid var(--primary);
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+    .kpi-value { font-size: 22px; font-weight: 800; margin-top: 6px; color: var(--text); }
+    .kpi-value.green { color: var(--success); }
+    .kpi-value.red { color: var(--danger); }
+    .kpi-value.teal { color: var(--primary); }
+    .kpi-value.amber { color: var(--warning); }
+    .kpi-value.blue { color: var(--info); }
+
+    .card {
+      background: var(--card); padding: 14px 16px; border-radius: var(--radius);
+      border: 1.5px solid var(--border); margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .card h3 {
+      margin: 0 0 10px 0; font-size: 15px; font-weight: 700;
+      padding-bottom: 7px; border-bottom: 1px solid #e2e8f0; color: #0f172a;
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; align-items: end; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    label { font-size: 12px; font-weight: 700; color: #334155; }
+    input, select {
+      padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 14px; outline: none; background: #fff;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary); box-shadow: 0 0 0 3px rgba(15,118,110,0.16);
+    }
+
+    .btn {
+      padding: 9px 16px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 14px; font-weight: 700; transition: 0.18s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border: 1px solid var(--primary-dark); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .table-wrap {
+      overflow-x: auto; border: 1.5px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #334155; border-bottom: 1.5px solid #cbd5e1; }
+    tr:hover td { background: #f8fafc; }
+    .badge { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; display: inline-block; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-danger { background: #fee2e2; color: #991b1b; }
+
+    /* Sale & Purchase Full-Width Layout */
+    .pos-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 12px;
+      align-items: start;
+    }
+    .pos-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .pos-left .card { margin-bottom: 0; }
+
+    .search-bar-compact {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 12px; border-radius: 10px;
+      border: 2px solid #0d9488;
+      background: linear-gradient(90deg, #ccfbf1 0%, #f0fdfa 55%, #e0f2fe 100%);
+      box-shadow: 0 3px 10px rgba(13, 148, 136, 0.14);
+    }
+    .search-bar-tag {
+      font-size: 12px; font-weight: 800; color: #0f766e; white-space: nowrap;
+      padding: 4px 9px; background: #ffffff; border: 1px solid #5eead4; border-radius: 6px;
+    }
+    .search-input-colored {
+      flex: 1; min-width: 0; padding: 8px 12px; font-size: 14.5px; font-weight: 600;
+      color: #0f172a; background: #ffffff; border: 1.5px solid #0f766e; border-radius: 7px;
+    }
+    .search-input-colored:focus {
+      border-color: #0284c7; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+    }
+    .search-count-badge { font-size: 12px; font-weight: 700; color: #0f172a; white-space: nowrap; }
+
+    .products-box {
+      border: 2px solid #0f766e; border-radius: 10px; background: #ffffff;
+      padding: 10px 12px; box-shadow: var(--shadow);
+    }
+    .products-box-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #0f766e;
+    }
+
+    .search-results {
+      border: 1.5px solid #94a3b8; border-radius: 8px; max-height: 205px; overflow-y: auto;
+      background: #fff;
+    }
+    .search-item {
+      padding: 8px 12px; border-bottom: 1px solid #e2e8f0; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; transition: 0.12s;
+    }
+    .search-item:hover { background: #f0fdfa; }
+    .search-item.active-kb {
+      background: #ccfbf1; border-left: 4px solid #0f766e; outline: none;
+    }
+    .search-item:last-child { border-bottom: none; }
+
+    .cart-card-large {
+      border: 2px solid #334155 !important;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+    }
+    .cart-card-large .table-wrap { flex: 1; min-height: 295px; }
+
+    .pos-right {
+      position: sticky; top: 84px; min-height: calc(100vh - 122px);
+      display: flex; flex-direction: column; margin-bottom: 0;
+      border: 2px solid #94a3b8;
+    }
+    .pos-right-bottom { margin-top: auto; padding-top: 12px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      display: none; align-items: center; justify-content: center; z-index: 1000;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: #fff; padding: 22px; border-radius: 12px; width: 92%; max-width: 410px;
+      border: 2px solid #0f766e; box-shadow: 0 22px 35px rgba(0,0,0,0.28);
+    }
+    .modal h3 { margin: 0 0 6px 0; font-size: 18px; color: #0f766e; }
+    .modal p { margin: 0 0 14px 0; font-size: 13px; color: var(--muted); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    @media (max-width: 980px) {
+      .brand { font-size: 21px; }
+      .pos-layout { grid-template-columns: 1fr; }
+      .pos-right { position: static; min-height: auto; }
+      .search-bar-compact { flex-wrap: wrap; }
+    }
+  
+    .login-screen {
+      position: fixed; inset: 0; z-index: 2000;
+      background: linear-gradient(135deg, #0b1324 0%, #0f172a 55%, #134e4a 100%);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-box {
+      background: #fff; width: 100%; max-width: 380px; padding: 26px 22px;
+      border-radius: 14px; border: 2px solid #14b8a6;
+      box-shadow: 0 24px 48px rgba(0,0,0,0.35); text-align: center;
+    }
+    .login-box h2 { margin: 0 0 4px 0; color: #0f766e; font-size: 22px; }
+    .login-box p { margin: 0 0 16px 0; color: var(--muted); font-size: 13px; }
+    .login-box input {
+      width: 100%; padding: 11px 12px; margin-bottom: 12px;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 16px; text-align: center; letter-spacing: 3px;
+    }
+
+
+    .export-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn-print { background: #0f766e; color: #fff; border: 1px solid #115e59; }
+    .btn-pdf { background: #b91c1c; color: #fff; border: 1px solid #991b1b; }
+    .btn-excel { background: #15803d; color: #fff; border: 1px solid #166534; }
+    .btn-print:hover, .btn-pdf:hover, .btn-excel:hover { filter: brightness(0.92); }
+    .aronium-search-bar {
+      display: flex; align-items: center; gap: 10px;
+      background: #fff; border: 1.5px solid #cbd5e1; border-bottom: 2px solid #0ea5e9;
+      padding: 8px 12px; border-radius: 6px 6px 0 0;
+    }
+    .aronium-icons { display: flex; align-items: center; gap: 12px; color: #334155; font-size: 15px; user-select: none; }
+    .aronium-input {
+      flex: 1; border: none !important; box-shadow: none !important;
+      padding: 6px 8px; font-size: 14.5px; color: #0f172a; background: transparent;
+    }
+    .aronium-input:focus { outline: none; }
+    .aronium-cart-box {
+      background: #fff; border: 1.5px solid #cbd5e1; border-top: none;
+      border-radius: 0 0 8px 8px; min-height: 360px; display: flex; flex-direction: column;
+      box-shadow: var(--shadow);
+    }
+    .aronium-cart-box table th {
+      background: #f8fafc; border-bottom: 1.5px solid #0ea5e9; color: #334155; font-size: 13px;
+    }
+    .empty-cart-placeholder {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 50px 16px; color: #94a3b8; text-align: center;
+    }
+    .empty-cart-placeholder strong { font-size: 18px; color: #64748b; margin-bottom: 6px; }
+    .empty-cart-placeholder span { font-size: 13px; }
+    .stock-toggle-bar {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+      margin-bottom: 12px; padding: 10px 12px; background: #f8fafc;
+      border: 1.5px solid var(--border); border-radius: 8px;
+    }
+    .toggle-switch {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: #334155; user-select: none;
+    }
+    .toggle-track {
+      width: 36px; height: 18px; background: #94a3b8; border: 1px solid #64748b;
+      border-radius: 2px; position: relative; transition: 0.15s;
+    }
+    .toggle-track::after {
+      content: ''; position: absolute; top: 1px; left: 1px;
+      width: 14px; height: 14px; background: #1e293b; transition: 0.15s;
+    }
+    .toggle-switch.active .toggle-track { background: #0ea5e9; border-color: #0284c7; }
+    .toggle-switch.active .toggle-track::after { left: 19px; background: #ffffff; }
+    .toggle-count {
+      font-size: 11px; background: #e2e8f0; color: #0f172a;
+      padding: 1px 6px; border-radius: 99px; font-weight: 700;
+    }
+    .toggle-switch.active .toggle-count { background: #bae6fd; color: #0c4a6e; }
+    .memo-box {
+      background: #fff; padding: 22px; border-radius: 12px; width: 95%; max-width: 720px;
+      max-height: 90vh; overflow-y: auto; border: 2px solid #0f766e;
+      box-shadow: 0 22px 45px rgba(0,0,0,0.32);
+    }
+    .memo-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 14px; gap: 12px;
+    }
+    .memo-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 14px; font-size: 13px; }
+    .memo-summary { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-top: 12px; }
+    .period-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .period-pill {
+      padding: 6px 12px; border-radius: 6px; border: 1.5px solid var(--border);
+      background: #f1f5f9; color: #0f172a; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .period-pill.active { background: var(--primary); color: #fff; border-color: var(--primary-dark); }
+
+
+    .sales-chart-card {
+      display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 14px;
+      background: #fff; border: 1.5px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow);
+    }
+    .sales-chart-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .sales-chart-title { margin: 0; font-size: 20px; font-weight: 400; color: #334155; }
+    .sales-chart-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .sales-chart-controls { display: flex; align-items: center; gap: 8px; }
+    .chart-icon-btn {
+      background: #f8fafc; border: 1px solid #cbd5e1; color: #334155;
+      width: 30px; height: 28px; border-radius: 5px; cursor: pointer;
+      font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .chart-icon-btn:hover { background: #e2e8f0; }
+    .chart-type-toggle {
+      display: inline-flex; border: 1px solid #94a3b8; border-radius: 4px; overflow: hidden;
+    }
+    .chart-type-toggle button {
+      border: none; background: #fff; color: #334155; padding: 4px 9px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chart-type-toggle button.active { background: #475569; color: #fff; }
+    .sales-chart-canvas-wrap { position: relative; height: 220px; width: 100%; }
+    .sales-summary-box {
+      border-left: 1px solid #e2e8f0; padding-left: 14px;
+      display: flex; flex-direction: column; justify-content: flex-start;
+    }
+    .sales-summary-label { font-size: 18px; color: #475569; font-weight: 400; }
+    .sales-summary-total { font-size: 36px; font-weight: 800; color: #1e293b; line-height: 1.15; margin: 6px 0 18px 0; }
+    .sales-summary-top-title { font-size: 13px; color: #475569; margin-bottom: 4px; }
+    .sales-summary-top-month { font-size: 15px; font-weight: 800; color: #334155; text-transform: uppercase; }
+    .sales-summary-top-val { font-size: 20px; font-weight: 700; color: #334155; margin-top: 2px; }
+    @media (max-width: 900px) {
+      .sales-chart-card { grid-template-columns: 1fr; }
+      .sales-summary-box { border-left: none; border-top: 1px solid #e2e8f0; padding-left: 0; padding-top: 12px; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="login-screen" id="loginScreen">
+    <div class="login-box">
+      <h2>Sylhet Dental Supply</h2>
+      <p>Enter PIN to open ERP</p>
+      <input type="password" id="loginPin" placeholder="****" onkeydown="if(event.key==='Enter')checkPin()">
+      <button class="btn btn-primary" style="width:100%;padding:11px;" onclick="checkPin()">Login</button>
+      <p id="loginError" style="color:var(--danger);margin-top:10px;font-weight:700;display:none;">Wrong PIN</p>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand">Sylhet Dental Supply</div>
+      
+    </div>
+    <button class="menu-trigger" title="Open Menu" onclick="toggleDrawer(true)">&#8942;</button>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer(false)"></div>
+  <nav class="drawer" id="rightDrawer">
+    <div class="drawer-header">
+      <div class="drawer-title">Menu & Dashboard</div>
+      <button class="close-drawer" onclick="toggleDrawer(false)">&times;</button>
+    </div>
+    <button class="nav-btn active" onclick="showSection('dashboard', this)">Dashboard</button>
+    <button class="nav-btn" onclick="showSection('sale', this)">Sale / Billing (POS)</button>
+    <button class="nav-btn" onclick="showSection('purchase', this)">Purchase (Stock In)</button>
+    <button class="nav-btn" onclick="showSection('stock', this)">Stock & Expiry</button>
+    <button class="nav-btn" onclick="showSection('returns', this)">Sale & Stock Returns</button>
+    <button class="nav-btn" onclick="showSection('customers', this)">Customers & Due Ledger</button>
+    <button class="nav-btn" onclick="showSection('purchaseReport', this)">Purchase Report</button>
+    <button class="nav-btn" onclick="showSection('profit', this)">Profit Report</button>
+    <div class="drawer-footer" style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-secondary btn-sm" style="width:100%" onclick="logout()">Lock / Logout</button>
+      <button class="btn btn-danger btn-sm" style="width:100%" onclick="resetAllData()">Reset to PDF Stock</button>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- 1. DASHBOARD -->
+    <section id="dashboard" class="section active">
+      <div class="page-header">
+        <h1 class="page-title">Dashboard</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('dashboard','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('dashboard','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('dashboard','excel')">Excel (.xlsx)</button></div>
+      </div>
+      <div class="card">
+        <div class="form-grid" style="max-width: 550px;">
+          <div class="form-group"><label>Filter From Date</label><input type="date" id="reportFrom" onchange="renderDashboard()"></div>
+          <div class="form-group"><label>Filter To Date</label><input type="date" id="reportTo" onchange="renderDashboard()"></div>
+          <button class="btn btn-secondary" onclick="clearReportFilter()">All Time</button>
+        </div>
+      </div>
+
+      <div class="sales-chart-card" id="salesChartCard">
+        <div>
+          <div class="sales-chart-head">
+            <div>
+              <h2 class="sales-chart-title" id="salesChartTitle">Monthly Sales - 2026</h2>
+              <div class="sales-chart-sub">Sales data grouped by month</div>
+            </div>
+            <div class="sales-chart-controls">
+              <button class="chart-icon-btn" title="Refresh Chart" onclick="renderMonthlySalesChart()">&#8635;</button>
+              <div class="chart-type-toggle">
+                <button type="button" id="btnChartBar" class="active" onclick="setSalesChartType('bar')">Bar</button>
+                <button type="button" id="btnChartLine" onclick="setSalesChartType('line')">Line</button>
+              </div>
+              <button class="chart-icon-btn" title="Previous Year" onclick="changeSalesYear(-1)">&lt;</button>
+              <button class="chart-icon-btn" title="Next Year" onclick="changeSalesYear(1)">&gt;</button>
+            </div>
+          </div>
+          <div class="sales-chart-canvas-wrap">
+            <canvas id="monthlySalesChart"></canvas>
+          </div>
+        </div>
+        <div class="sales-summary-box">
+          <div class="sales-summary-label">Total Sales</div>
+          <div class="sales-summary-total" id="chartTotalSalesShort">0</div>
+          <div class="sales-summary-top-title">Top performing month:</div>
+          <div class="sales-summary-top-month" id="chartTopMonthName">-</div>
+          <div class="sales-summary-top-val" id="chartTopMonthVal">0.00</div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value teal" id="kpiSales">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Purchase</div><div class="kpi-value blue" id="kpiPurchase">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Customer Due</div><div class="kpi-value red" id="kpiDue">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Low Stock Items (&le;5)</div><div class="kpi-value amber" id="kpiLowStock">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Expiring Soon (&le;30d)</div><div class="kpi-value red" id="kpiExpiring">0</div></div>
+      </div>
+
+      <div class="card">
+        <h3>Recent Sales Invoices</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Due</th><th>Payment</th></tr>
+            </thead>
+            <tbody id="recentSalesTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SALE -->
+    <section id="sale" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Sale / Billing (POS)</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('sale','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('sale','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('sale','excel')">Excel (.xlsx)</button></div>
+      </div>
+
+      <div class="toast-banner" id="saleToast">
+        <span id="saleToastText">Sale completed!</span>
+        <button class="btn btn-secondary btn-sm" onclick="hideSaleToast()">OK</button>
+      </div>
+
+      <div class="pos-layout">
+        <div class="pos-left" style="gap:0;">
+          <div class="aronium-search-bar">
+            <div class="aronium-icons">
+              <span title="Product">*</span>
+              <span title="Barcode">|||</span>
+              <span title="Code">#</span>
+              <span style="color:#0284c7;" title="Tag">&#9873;</span>
+            </div>
+            <input
+              type="text" id="saleSearch" class="aronium-input"
+              placeholder="Search products by name (F3)"
+              oninput="onSaleSearchInput()" onkeydown="handleSaleSearchKeydown(event)" autocomplete="off"
+            >
+            <span class="search-count-badge" id="saleMatchCount">0 items</span>
+          </div>
+          <div class="search-results" id="saleSearchResults" style="border-radius:0;border-top:none;max-height:190px;display:none;" tabindex="0" onkeydown="handleSaleResultsKeydown(event)"></div>
+          <div class="aronium-cart-box">
+            <table style="width:100%;border-collapse:collapse;">
+              <thead><tr><th>Product name</th><th style="width:90px;">Quantity</th><th style="width:120px;">Price</th><th style="width:130px;">Amount</th><th style="width:65px;">Remove</th></tr></thead>
+              <tbody id="cartTableBody"></tbody>
+            </table>
+            <div id="saleEmptyState" class="empty-cart-placeholder">
+              <strong>No items</strong>
+              <span>Add products to receipt using barcode, code or search by pressing F3 button</span>
+            </div>
+          </div>
+        </div>
+        <div class="card pos-right">
+          <h3>Customer & Payment Details</h3>
+          <div class="form-group" style="margin-bottom:11px;"><label>Customer Name *</label><input type="text" id="saleCustomer" list="savedCustomersList" placeholder="e.g., Dr. Rahim / Walk-in" autocomplete="off"><datalist id="savedCustomersList"></datalist></div>
+          <div class="form-group" style="margin-bottom:11px;"><label>Sale Date</label><input type="date" id="saleDate"></div>
+          <div class="form-group" style="margin-bottom:11px;"><label>Discount (Tk.)</label><input type="number" id="saleDiscount" value="0" min="0" oninput="updateSaleTotals()"></div>
+          <div class="form-group" style="margin-bottom:11px;">
+            <label>Payment Method</label>
+            <select id="salePaymentMethod">
+              <option value="Cash">Cash</option><option value="bKash">bKash</option>
+              <option value="Nagad">Nagad</option><option value="Bank">Bank</option><option value="Due">Due (Credit)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:14px;"><label>Paid Amount (Tk.)</label><input type="number" id="salePaid" value="0" min="0" oninput="updateSaleTotals()"></div>
+
+          <div class="pos-right-bottom">
+            <div style="background:#f8fafc; padding:14px; border-radius:8px; border:1.5px solid var(--border); margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; margin-bottom:7px;"><span>Subtotal:</span> <strong id="sumSubtotal">Tk. 0.00</strong></div>
+              <div style="display:flex; justify-content:space-between; margin-bottom:7px;"><span>Net Total:</span> <strong id="sumNetTotal" style="color:var(--primary); font-size:20px;">Tk. 0.00</strong></div>
+              <div style="display:flex; justify-content:space-between;"><span>Due Amount:</span> <strong id="sumDue" style="color:var(--danger);">Tk. 0.00</strong></div>
+            </div>
+            <button class="btn btn-primary" style="width:100%; padding:13px; font-size:15px;" onclick="completeSale()">Complete Sale</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. PURCHASE (Same full-width layout as Sale) -->
+    <section id="purchase" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Purchase (Stock In)</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('purchase','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('purchase','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('purchase','excel')">Excel (.xlsx)</button></div>
+      </div>
+
+      <div class="pos-layout">
+        <div class="pos-left" style="gap:0;">
+          <div class="aronium-search-bar">
+            <div class="aronium-icons">
+              <span title="Product">*</span>
+              <span title="Barcode">|||</span>
+              <span title="Code">#</span>
+              <span style="color:#0284c7;" title="Tag">&#9873;</span>
+            </div>
+            <input
+              type="text" id="purSearch" class="aronium-input"
+              placeholder="Search products to purchase (F3)"
+              oninput="onPurSearchInput()" onkeydown="handlePurSearchKeydown(event)" autocomplete="off"
+            >
+            <span class="search-count-badge" id="purMatchCount">0 items</span>
+            <button class="btn btn-primary btn-sm" style="white-space:nowrap;" onclick="openQuickNewProductModal()">+ New Product</button>
+          </div>
+          <div class="search-results" id="purSearchResults" style="border-radius:0;border-top:none;max-height:190px;display:none;"></div>
+          <div class="aronium-cart-box">
+            <table style="width:100%;border-collapse:collapse;">
+              <thead><tr><th>Product name</th><th style="width:90px;">Quantity</th><th style="width:120px;">Purchase Rate</th><th style="width:130px;">Amount</th><th style="width:65px;">Remove</th></tr></thead>
+              <tbody id="purCartTableBody"></tbody>
+            </table>
+            <div id="purEmptyState" class="empty-cart-placeholder">
+              <strong>No items</strong>
+              <span>Search existing product or click &ldquo;+ New Product&rdquo; to add and purchase</span>
+            </div>
+          </div>
+        </div>
+        <div class="card pos-right">
+          <h3>Purchase & Supplier Details</h3>
+          <div class="form-group" style="margin-bottom:11px;"><label>Supplier Name (optional)</label><input type="text" id="purSupplier" placeholder="Leave blank if not needed"></div>
+          <div class="form-group" style="margin-bottom:11px;"><label>Purchase Date (optional)</label><input type="date" id="purDate"></div>
+          <div class="form-group" style="margin-bottom:14px;"><label>New Expiry Date (optional)</label><input type="date" id="purExpiry"></div>
+
+          <div class="pos-right-bottom">
+            <div style="background:#f8fafc; padding:14px; border-radius:8px; border:1.5px solid var(--border); margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between;">
+                <span>Total Purchase Amount:</span>
+                <strong id="purSumTotal" style="color:var(--info); font-size:20px;">Tk. 0.00</strong>
+              </div>
+            </div>
+            <button class="btn btn-primary" style="width:100%; padding:13px; font-size:15px;" onclick="completePurchase()">Save Purchase & Add to Stock</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3>Purchase History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
+            <tbody id="purchaseTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. STOCK -->
+    <section id="stock" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Stock & Expiry Management</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('stock','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('stock','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('stock','excel')">Excel (.xlsx)</button></div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Stock Qty</div><div class="kpi-value" id="stockTotalQty">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Stock Cost Price</div><div class="kpi-value blue" id="stockTotalCost">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Stock Sale Price</div><div class="kpi-value teal" id="stockTotalSale">Tk. 0.00</div></div>
+      </div>
+
+      <div class="card">
+        <h3>Add New Product to Stock</h3>
+        <div class="form-grid">
+          <div class="form-group"><label>Product Name *</label><input type="text" id="prodName"></div>
+          <div class="form-group"><label>Code / Batch</label><input type="text" id="prodBatch"></div>
+          <div class="form-group"><label>UOM</label><input type="text" id="prodUom" placeholder="PCS / BOX"></div>
+          <div class="form-group"><label>Purchase Rate (Tk.) *</label><input type="number" id="prodBuyRate" min="0" step="0.01"></div>
+          <div class="form-group"><label>Default Sale Rate (Tk.) *</label><input type="number" id="prodSellRate" min="0" step="0.01"></div>
+          <div class="form-group"><label>Opening Stock Qty</label><input type="number" id="prodQty" min="0"></div>
+          <div class="form-group"><label>Expiry Date</label><input type="date" id="prodExpiry"></div>
+          <button class="btn btn-primary" onclick="addProduct()">Add Product</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+          <h3 style="margin:0; border:none; padding:0;">Current Stock List (<span id="stockCountLabel">0</span> items)</h3>
+          <input type="text" id="stockFilter" class="search-input-colored" placeholder="Search stock..." oninput="renderStockTable()" style="width:280px; padding:8px 12px; font-size:13.5px;">
+        </div>
+        <div class="stock-toggle-bar">
+          <div class="toggle-switch" id="tgNeg" onclick="setStockFilterMode('neg')"><div class="toggle-track"></div><span>Negative quantity</span><span class="toggle-count" id="cntNeg">0</span></div>
+          <div class="toggle-switch" id="tgNonZero" onclick="setStockFilterMode('nonzero')"><div class="toggle-track"></div><span>Non zero quantity</span><span class="toggle-count" id="cntNonZero">0</span></div>
+          <div class="toggle-switch" id="tgZero" onclick="setStockFilterMode('zero')"><div class="toggle-track"></div><span>Zero quantity</span><span class="toggle-count" id="cntZero">0</span></div>
+          <div class="toggle-switch" id="tgLow" onclick="setStockFilterMode('low')"><div class="toggle-track"></div><span>Low quantity (&le;5)</span><span class="toggle-count" id="cntLow">0</span></div>
+          <div class="toggle-switch active" id="tgActive" onclick="setStockFilterMode('all')"><div class="toggle-track"></div><span>Active products</span><span class="toggle-count" id="cntAll">0</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Code</th><th>Product</th><th>UOM</th><th>Cost</th><th>Total Cost</th><th>Sale Rate</th><th>Total Sale</th><th>Qty</th><th>Expiry</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. RETURNS (Purchase-style POS layout) -->
+    <section id="returns" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Sale & Stock Returns</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('returns','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('returns','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('returns','excel')">Excel (.xlsx)</button></div>
+      </div>
+
+      <div class="pos-layout">
+        <div class="pos-left" style="gap:0;">
+          <div class="aronium-search-bar">
+            <div class="aronium-icons">
+              <span title="Product">*</span>
+              <span title="Barcode">|||</span>
+              <span title="Code">#</span>
+              <span style="color:#0284c7;" title="Tag">&#9873;</span>
+            </div>
+            <input
+              type="text" id="retSearch" class="aronium-input"
+              placeholder="Search products to return (F3)"
+              oninput="onRetSearchInput()" onkeydown="handleRetSearchKeydown(event)" autocomplete="off"
+            >
+            <span class="search-count-badge" id="retMatchCount">0 items</span>
+          </div>
+          <div class="search-results" id="retSearchResults" style="border-radius:0;border-top:none;max-height:190px;display:none;"></div>
+          <div class="aronium-cart-box">
+            <table style="width:100%;border-collapse:collapse;">
+              <thead><tr><th>Product name</th><th style="width:90px;">Quantity</th><th style="width:120px;">Return Rate</th><th style="width:130px;">Amount</th><th style="width:65px;">Remove</th></tr></thead>
+              <tbody id="retCartTableBody"></tbody>
+            </table>
+            <div id="retEmptyState" class="empty-cart-placeholder">
+              <strong>No items</strong>
+              <span>Search product above to add items to the return cart</span>
+            </div>
+          </div>
+        </div>
+        <div class="card pos-right">
+          <h3>Return & Party Details</h3>
+          <div class="form-group" style="margin-bottom:11px;">
+            <label>Return Type</label>
+            <select id="retType">
+              <option value="Sale Return">Sale Return (Customer to Shop)</option>
+              <option value="Stock Return">Stock Return (Shop to Supplier)</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:11px;"><label>Customer / Supplier (optional)</label><input type="text" id="retParty" placeholder="Leave blank if not needed"></div>
+          <div class="form-group" style="margin-bottom:14px;"><label>Return Date</label><input type="date" id="retDate"></div>
+
+          <div class="pos-right-bottom">
+            <div style="background:#f8fafc; padding:14px; border-radius:8px; border:1.5px solid var(--border); margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between;">
+                <span>Total Return Amount:</span>
+                <strong id="retSumTotal" style="color:var(--danger); font-size:20px;">Tk. 0.00</strong>
+              </div>
+            </div>
+            <button class="btn btn-primary" style="width:100%; padding:13px; font-size:15px;" onclick="completeReturnCart()">Submit Return & Update Stock</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3>Return History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Party</th><th>Qty</th><th>Amount</th></tr></thead>
+            <tbody id="returnTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. CUSTOMERS (With Customer Name Search & History) -->
+    <section id="customers" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Customers & Due Ledger</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('customers','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('customers','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('customers','excel')">Excel (.xlsx)</button></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
+          <div class="search-bar-compact" style="flex:1; min-width:260px;">
+            <span class="search-bar-tag">SEARCH</span>
+            <input
+              type="text" id="customerSearch" class="search-input-colored"
+              placeholder="Type customer name to search history & due..."
+              oninput="renderCustomersTable()" autocomplete="off"
+            >
+            <button class="btn btn-secondary btn-sm" onclick="clearCustomerSearch()">Clear</button>
+          </div>
+          <div class="period-pills">
+            <button class="period-pill active" id="cpAll" onclick="setCustomerPeriod('all')">All Time</button>
+            <button class="period-pill" id="cpDay" onclick="setCustomerPeriod('day')">Today (1 Day)</button>
+            <button class="period-pill" id="cpMonth" onclick="setCustomerPeriod('month')">1 Month</button>
+            <button class="period-pill" id="cpYear" onclick="setCustomerPeriod('year')">1 Year</button>
+          </div>
+        </div>
+        <div class="form-grid" style="margin-top:12px;max-width:620px;">
+          <div class="form-group">
+            <label>Manual From Date</label>
+            <input type="date" id="custFromDate" onchange="onCustomerManualDateChange()">
+          </div>
+          <div class="form-group">
+            <label>Manual To Date</label>
+            <input type="date" id="custToDate" onchange="onCustomerManualDateChange()">
+          </div>
+          <button class="btn btn-secondary" onclick="clearCustomerManualDates()">Reset Dates</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Customer Summary</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Customer Name</th><th>Invoices</th><th>Total Bought</th><th>Total Paid</th><th>Remaining Due</th><th>Payment Methods</th><th>Action</th></tr></thead>
+            <tbody id="customerTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="customerHistoryCard" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <h3 style="margin:0; border:none; padding:0;" id="customerHistoryTitle">Customer Invoice History</h3>
+          <button class="btn btn-secondary btn-sm" onclick="closeCustomerHistory()">Close History</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Method</th><th>Memo</th></tr></thead>
+            <tbody id="customerHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6B. PURCHASE REPORT -->
+    <section id="purchaseReport" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Purchase Report</h1>
+        <div class="export-bar">
+          <button class="btn btn-print btn-sm" onclick="exportSection('purchaseReport','print')">Print</button>
+          <button class="btn btn-pdf btn-sm" onclick="exportSection('purchaseReport','pdf')">Save PDF</button>
+          <button class="btn btn-excel btn-sm" onclick="exportSection('purchaseReport','excel')">Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:end; justify-content:space-between;">
+          <div class="period-pills">
+            <button class="period-pill active" id="prpAll" onclick="setPurReportPeriod('all')">All Time</button>
+            <button class="period-pill" id="prpDay" onclick="setPurReportPeriod('day')">1 Day (Today)</button>
+            <button class="period-pill" id="prpMonth" onclick="setPurReportPeriod('month')">1 Month</button>
+            <button class="period-pill" id="prpYear" onclick="setPurReportPeriod('year')">1 Year</button>
+          </div>
+          <div class="form-grid" style="max-width:480px;">
+            <div class="form-group"><label>From Date</label><input type="date" id="purRepFrom" onchange="renderPurchaseReport()"></div>
+            <div class="form-group"><label>To Date</label><input type="date" id="purRepTo" onchange="renderPurchaseReport()"></div>
+            <button class="btn btn-secondary" onclick="clearPurRepFilter()">Clear</button>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Purchase Entries</div><div class="kpi-value" id="prpCount">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Purchased Qty</div><div class="kpi-value blue" id="prpQty">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Purchase Amount</div><div class="kpi-value teal" id="prpTotal">Tk. 0.00</div></div>
+      </div>
+      <div class="card">
+        <h3>Purchase Details</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
+            <tbody id="purReportTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. PROFIT -->
+    <section id="profit" class="section">
+      <div class="page-header">
+        <h1 class="page-title">Profit Report</h1>
+        <div class="export-bar"><button class="btn btn-print btn-sm" onclick="exportSection('profit','print')">Print</button><button class="btn btn-pdf btn-sm" onclick="exportSection('profit','pdf')">Save PDF</button><button class="btn btn-excel btn-sm" onclick="exportSection('profit','excel')">Excel (.xlsx)</button></div>
+      </div>
+      <div class="card">
+        <div class="form-grid" style="max-width: 550px;">
+          <div class="form-group"><label>From Date</label><input type="date" id="profitFrom" onchange="renderProfitReport()"></div>
+          <div class="form-group"><label>To Date</label><input type="date" id="profitTo" onchange="renderProfitReport()"></div>
+          <button class="btn btn-secondary" onclick="clearProfitFilter()">All Time</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Sales</div><div class="kpi-value teal" id="prTotalSales">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Cost</div><div class="kpi-value blue" id="prTotalCost">Tk. 0.00</div></div>
+        <div class="kpi-card"><div class="kpi-label">Net Profit</div><div class="kpi-value green" id="prNetProfit">Tk. 0.00</div></div>
+      </div>
+      <div class="card">
+        <h3>Profit by Invoice</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Sale Total</th><th>Cost</th><th>Profit</th></tr></thead>
+            <tbody id="profitTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Return Guided Modals -->
+  <div class="modal-backdrop" id="retQtyModal">
+    <div class="modal">
+      <h3>Step 1: Return Quantity</h3>
+      <p id="retQtyModalInfo"></p>
+      <div class="form-group"><label>Quantity</label><input type="number" id="modalRetQtyInput" min="1"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeRetModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="goToRetRateModal()">Next: Return Rate &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="retRateModal">
+    <div class="modal">
+      <h3>Step 2: Return Rate</h3>
+      <p id="retRateModalInfo"></p>
+      <div class="form-group"><label>Return Rate (Tk.)</label><input type="number" id="modalRetRateInput" min="0" step="0.01"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeRetModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmAddToRetCart()">Add to Return &#10003;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="qtyModal">
+    <div class="modal">
+      <h3>Step 1: Enter Quantity</h3>
+      <p id="qtyModalInfo"></p>
+      <div class="form-group"><label>Quantity</label><input type="number" id="modalQtyInput" min="1"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeSaleModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="goToRateModal()">Next: Sale Rate →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="rateModal">
+    <div class="modal">
+      <h3>Step 2: Enter Sale Rate</h3>
+      <p id="rateModalInfo"></p>
+      <div class="form-group"><label>Sale Rate (Tk.)</label><input type="number" id="modalRateInput" min="0" step="0.01"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeSaleModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmAddToCart()">Add to Sale ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="purQtyModal">
+    <div class="modal">
+      <h3>Step 1: Purchase Quantity</h3>
+      <p id="purQtyModalInfo"></p>
+      <div class="form-group"><label>Quantity</label><input type="number" id="modalPurQtyInput" min="1"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closePurModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="goToPurRateModal()">Next: Purchase Rate →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="purRateModal">
+    <div class="modal">
+      <h3>Step 2: Purchase Rate</h3>
+      <p id="purRateModalInfo"></p>
+      <div class="form-group"><label>Purchase Rate (Tk.)</label><input type="number" id="modalPurRateInput" min="0" step="0.01"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closePurModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmAddToPurCart()">Add to Purchase ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="duePayModal">
+    <div class="modal">
+      <h3>Receive Due Payment</h3>
+      <p id="duePayInfo"></p>
+      <div class="form-group" style="margin-bottom:10px;"><label>Amount Received (Tk.)</label><input type="number" id="duePayAmount" min="0" step="0.01"></div>
+      <div class="form-group">
+        <label>Payment Method</label>
+        <select id="duePayMethod">
+          <option value="Cash">Cash</option><option value="bKash">bKash</option>
+          <option value="Nagad">Nagad</option><option value="Bank">Bank</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('duePayModal').classList.remove('show')">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmDuePayment()">Save Payment</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal-backdrop" id="quickStockModal">
+    <div class="modal">
+      <h3>Quick Add Stock</h3>
+      <p id="quickStockInfo"></p>
+      <div class="form-group" style="margin-bottom:10px;"><label>Add Quantity (+)</label><input type="number" id="quickStockQty" min="1" value="1"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('quickStockModal').classList.remove('show')">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmQuickAddStock()">Add to Stock</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="quickNewProdModal">
+    <div class="modal">
+      <h3>Add New Product & Purchase</h3>
+      <p>Create a new item and add it directly to Purchase Cart.</p>
+      <div class="form-group" style="margin-bottom:8px;"><label>Product Name *</label><input type="text" id="qnName"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>Code / Batch</label><input type="text" id="qnBatch" placeholder="auto"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>UOM</label><input type="text" id="qnUom" placeholder="PCS / BOX"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>Purchase Rate (Tk.) *</label><input type="number" id="qnBuy" min="0" step="0.01"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>Sale Rate (Tk.) *</label><input type="number" id="qnSell" min="0" step="0.01"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>Purchase Qty *</label><input type="number" id="qnQty" min="1" value="1"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="document.getElementById('quickNewProdModal').classList.remove('show')">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmQuickNewProduct()">Save & Add to Purchase</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="memoPrintModal">
+    <div class="memo-box">
+      <div class="memo-head">
+        <div>
+          <h2 style="margin:0;color:#0f766e;">Sylhet Dental Supply</h2>
+          <div style="font-size:12.5px;color:#475569;">Customer Cash / Credit Memo</div>
+        </div>
+        <div style="text-align:right;" id="memoHeaderMeta"></div>
+      </div>
+      <div class="memo-meta" id="memoCustomerMeta"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Product</th><th>Qty</th><th>Rate</th><th>Subtotal</th></tr></thead>
+          <tbody id="memoItemsBody"></tbody>
+        </table>
+      </div>
+      <div class="memo-summary" id="memoSummaryBox"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeMemoModal()">Close</button>
+        <button class="btn btn-excel" onclick="exportMemoExcel()">Excel (.xlsx)</button>
+        <button class="btn btn-pdf" onclick="exportMemoPdf()">Save PDF</button>
+        <button class="btn btn-print" onclick="printMemoPopup()">Print Memo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sylhet_dental_supply_v5_stock';
+    const todayStr = () => new Date().toISOString().split('T')[0];
+
+    const PDF_PRODUCTS = [
+      ["1","SEALAPEX","PCS",3600,3850],["2","NSK HAND PSC","PCS",720,850],["3","RBC SENSOR POLY (100PCS)","BOX",350,450],
+      ["4","WHITENING KIT","BOX",1400,1800],["5","HOLDER 60","BOX",200,250],["6","DENGO GLASS","BOX",1400,1600],
+      ["7","CINA GI (SINCE) 3SET","BOX",220,300],["8","DENTAL BRUSH 5PCS","PATA",90,130],["9","CINA BLUE GI","BOX",600,700],
+      ["10","GP SOLVEN (UDI)","PCS",200,250],["11","LSTR (BIO TECH)","PCS",400,500],["12","DENTAL SCREW POST (120PCS)","PCS",1000,1200],
+      ["13","FORMOCRESOL","PCS",180,250],["14","BIT PAPER (CINA)","PCS",35,50],["15","EDTA GEL","PCS",180,250],
+      ["16","FORMOCRESOL (HI)","PCS",220,270],["17","CALIDO","PCS",280,350],["18","SEPTODENT CURTRIGE (FULL)","PCS",90,100],
+      ["19","SEPTODENT CURTRIGE (KHALI)","PCS",22,35],["20","CAVEAT HYDROXIED PEST","PCS",180,250],["21","RBC SENSOR POLY (500PCS)","",370,500],
+      ["22","C-ROOT SP (0.5GM)","PCS",1250,1450],["23","X-ROOT (1GM)","",800,1100],["24","C-ROOT SP (1GM)","PCS",2200,2450],
+      ["25","BIO CERAMICS (COLTENE)","PCS",3800,4500],["26","N-ROOT SP (0.5GM)","",900,1100],["27","RR HAND PCS PUSH","PCS",1700,2200],
+      ["28","CLEARFULL BONDING","PCS",1900,2200],["29","B&E ETCH 37%","PCS",300,350],["30","NEOETCH GEL","PCS",280,350],
+      ["31","NEOCAL","PCS",280,350],["32","MANI BUR","PCS",12,20],["33","MODELLING WAX (RED)","PCS",245,280],
+      ["34","Y-DENT MODELLING WAX","PCS",250,300],["35","HIFLEX MODELLING WAX","PCS",280,330],["36","LENTOS FILE","PCS",220,300],
+      ["37","MTA-FELAPEX","PCS",2600,2750],["38","RCS RETRETMENT FILE","PCS",325,350],["39","RCS RAINBOW FILE","",325,350],
+      ["40","RCS MAGIC PATH","PCS",325,350],["41","RCS FANTA FILE","PCS",325,350],["42","POLISHING STRIP","PCS",550,650],
+      ["43","LENTOS FILE MIX","",200,300],["44","ORAFIL-G","PCS",245,320],["45","E-TEMP","PCS",420,480],
+      ["46","SUNY GP 2%","PCS",400,450],["47","SUNY GP 4%","PCS",400,450],["48","ORODECA GP 4%","PCS",420,500],
+      ["49","GAPADENT GP (20PCS)","PCS",66,80],["50","ORODECA GP 6%","PCS",420,500],["51","DIADENT GP (TUBE)","PCS",135,200],
+      ["52","META GP (TUBE)","PCS",135,200],["53","SUNY GP 6%","PCS",400,450],["54","NUMIT SPRY","PCS",400,500],
+      ["55","LIDAYAN SPRY","PCS",400,500],["56","CALCIUM HYDROXIDE PREVEST","PCS",120,150],["57","FUJI 9","PCS",1950,2200],
+      ["58","FX-ULTRA","PCS",2600,2750],["59","LSTR (HI)","PCS",550,600],["60","FUJI 1","PCS",1950,2200],
+      ["61","FUJI 2","PCS",1950,2200],["62","LIGHTCURE FUJI 2","PCS",2000,2300],["63","PLASTIC IRREGATION-NEEDLE","PCS",26,35],
+      ["64","C-ROOT CALCIUM HYDROXIDE PAST","PCS",750,850],["65","GP SOLVEN (BIO TECH)","PCS",170,250],["66","EDTA (L)","PCS",280,350],
+      ["67","DEVITEX (S)","PCS",3650,4100],["68","G-SOL","PCS",350,400],["69","MICRODONT","PCS",300,400],
+      ["70","SPECTRA POLISHING PASTE","PCS",220,350],["71","MICRO APPLICATOR","PCS",140,200],["72","DENTAL FLOS","PCS",55,65],
+      ["73","BASE PLATE","PCS",400,500],["74","CARVING WAX","PCS",350,450],["75","IMPRESSION COMPO","PCS",350,500],
+      ["76","DYM OIL SPRY 330ML","PCS",370,480],["77","SCREW POST YAMINA (120PCS)","PCS",1000,1200],["78","BIO-NIC SEALAR (3GM)","PCS",1200,1400],
+      ["79","DEVITEX (HI)","PSC",800,900],["80","OBTUSOL (HI)","PCS",220,300],["82","META GP 4%","PCS",190,280],
+      ["83","META GP 2%","PSC",190,280],["84","META GP 6%","PCS",190,280],["85","META PAPER POINT","PCS",160,260],
+      ["86","WESTCODE GP","PCS",180,280],["87","ACEONE GP 2%","PCS",400,450],["88","ACEONE GP 4%","PCS",0,0],
+      ["89","ACEONE GP 6%","PCS",0,0],["90","ACEONE PAPER POINT","PCS",380,450],["91","SURE-ENDO GP 2%","",390,450],
+      ["92","SURE-ENDO GP 4%","",420,500],["93","SURE-ENDO GP 4% (120PCS)","",700,900],["94","SURE-ENDO GP 6%","",420,500],
+      ["95","SURE-ENDO PAPER PONT","",390,450],["96","BIO GP 4%","",540,600],["97","DIADENT GP 2%","",400,450],
+      ["98","DIADENT GP 4%","",400,500],["99","DIADENT GP 6%","",400,500],["100","DIADENT PAPER PONT","",390,450],
+      ["101","REMAR FILE (SS)","",45,55],["102","DENTISTRY SENSOR POLY","",500,600],["103","HY-BOND","",3500,3800],
+      ["104","K FILE (SS) MANI","",45,55],["105","NSK CURTRIGE","",155,200],["106","BIT PAPER (SOFU)","",90,120],
+      ["107","TURVIN HAND PCS","",0,0],["108","HAND PCS VIGON","",1000,1200],["109","DULPIN","",750,850],
+      ["110","METAL","",9000,10000],["111","INLAY WAX","",400,500],["112","NSK MICRO MOTOR","",2800,3500],
+      ["113","CERAMCO PASTE","",1350,1450],["114","SINCERA COMPO","",550,600],["115","SAWBLADE","",17,20],
+      ["116","MICRO MOTOR STRONG","",3300,3800],["117","DENTFILL ETCH","",0,0],["118","BEAUTI FILL","",1650,1850],
+      ["119","DIAFIL","",580,700],["120","PLASTIC MIRROR","",8,10],["121","DIAPEX PASTE","",1000,1200],
+      ["122","FLEXIBLE STRIP","",200,350],["123","BEAUTIFILL FLOW","",1650,1800],["124","DIADENT EDTA","",1000,1200],
+      ["125","ENDANT MTA P","",600,700],["126","COTTON ROLL","",40,50],["127","FUSION FLOW","",450,500],
+      ["128","FUSION BOND 7","",1200,1500],["129","CAL PLUS","",280,350],["130","RETINER SHEET","",1200,1500],
+      ["131","BANDECHK OIL","",550,650],["132","C-K JECK NEEDLE","",470,520],["133","DYM BUR","",19,30],
+      ["134","ENDO TOP NEEDLE (BLUE)","",7.5,10],["135","PERFECT NITI REMAR","",33,50],["136","MANI H FILE","",45,55],
+      ["137","BEING CURTRIGE","",650,800],["138","RR CURTRIGE","",300,400],["139","DYM CURTRIGE","",1500,1600],
+      ["140","FIBER POST (12PCS)","",90,120],["141","LT-D FILE","",58,75],["142","RCS K FILE","",33,50],
+      ["143","PERFECT C FILE","",50,65],["144","REMO C FILE","",50,65],["145","LT-GOLD C FILE","",58,75],
+      ["146","REMO (RCS) R FILE","",33,50],["147","LT K FILE","",33,50],["148","DENT FIFTY K FILE","",33,50],
+      ["149","MANI PASTE CARRIES FILE","",70,85],["150","CONDENSUR (JP)","",75,90],["151","MANI BUR (JP)","",85,100],
+      ["152","ECO BUR","",0,0],["153","MAAS BUR","",60,80],["154","ELEVATOR (TECH)","",200,250],
+      ["155","H-FILE (JP)","",45,55],["156","REMAR FILE (JP)","",45,55],["157","K-FILE (JP)","",45,55],
+      ["158","SYBON K-FILE (JP)","",0,0],["159","RUBYFIL","",650,750],["160","CONDENSUR (CN)","",30,40],
+      ["161","TROPICAL","",660,750],["162","COMFIT GLOVES","",340,380],["163","ROSERED GLOVES","",350,400],
+      ["164","ROSERED GLOVES (POEDER FREE)","",400,450],["165","MEDICAL EXAAMINATION GLOVES","",0,0],
+      ["166","NO-1 ALGINET","",380,430],["167","DEMANDO SENSOR POLY","",500,600],["168","LIDOCAIN PLUS","",85,100],
+      ["169","HYGEDENT","",334,370],["170","G-LIDOCAIN","",55,60],["171","KELIN DENTURE PASTE","",440,500],
+      ["172","ABGEL (GELPUM)","",370,500],["173","MAAS NEEDLE","",350,450],["174","MIXIN PAD","",22,50],
+      ["175","X-RAY FILM (100PCS)","",2150,2300],["176","X-RAY FILM (150PCS)","",2700,2900],["177","XS-BOND","",750,850],
+      ["178","ABSORBABLE GELPUM","",890,1000],["179","ORODECA ENDO FILE","",340,365],["180","TRISHADE","",0,0],
+      ["181","SDS GOLD PRO FLEX","",0,0],["182","NEOEDTA GEL","",280,350],["183","SURGICAL BLADE","",3.7,5],
+      ["184","SURGICAL SUTURES","",29,40],["185","VIGILENZ","",300,350],["186","FIBER POST (200PCS)","",800,1000],
+      ["187","PHILIPS","",200,250],["188","MINI BUR BOX","",80,100],["189","T-COM FLOW","",90,120],
+      ["190","B&E FLOW","",400,500],["191","B&E EDTA","",545,600],["192","-FILM","",454,520],
+      ["193","CMCP (AR BIO TECH)","",550,600],["194","ROLEX","",170,220],["195","PRIMO BOND (V)","",800,900],
+      ["196","BRACKETS (BLUE) BOX","",230,300],["197","BRACKETS (PATA)","",190,250],["198","BRACKETS (PLASTIC)","",500,600],
+      ["199","BRACKETS (MBT)","",460,550],["200","VITA SHEAD GIRD","",550,650],["201","METAL DISCK (50PCS)","",1100,1350],
+      ["202","METAL DISCK MOTA (100PCS)","",2300,2500],["203","METAL DISCK CIKON (100PCS)","",2300,2500],
+      ["204","FIXON (ADS)","",180,250],["205","BROACHES (BOX)","",41,45],["206","BROACHES (PATA)","",25,35],
+      ["207","PROVED+MIRROR+TWIZER (PK)","",70,90],["208","PROVED (SMART PK)","",60,90],["209","PROVED (AIZ)","",90,120],
+      ["210","ARCHWRIES","",90,200],["211","BUCCAL TUBE","",130,180],["212","POWER CHAIN (W)","",150,250],
+      ["213","POWER CHAIN (C)","",170,250],["214","DPI ZINC OXIDE (R)","",190,220],["215","DPI ZINC OXIDE (W)","",140,180],
+      ["216","DPI ZINC OXIDE (AR BIO TECH)","",150,180],["217","DPI ZINC OXIDE (HAI)","",150,180],
+      ["218","SUCARTIPS MAAS","",220,250],["219","SUCARTIPS (CN)","",205,240],["220","SUCARTIPS (E)","",400,450],
+      ["221","ALGITEX","",250,280],["222","UDS-J SCALER","",7600,8500],["223","DR CEST PCS","",260,350],
+      ["224","CEST PCS (P)","",120,180],["225","PLASTIC TRAY (C)","",270,350],["226","UNIT COVER (R)","",1050,1250],
+      ["227","UNIT COVER (K)","",800,1000],["228","SPE POWDER","",210,230],["229","HYPEROXI","",27,35],
+      ["230","HELLO YOU FACE MASK","",95,120],["231","CALCIUM (P)","",80,120],["232","TSR","",70,90],
+      ["233","SNOW ROCK","",285,330],["234","SPIRIT LAMP","",150,180],["235","SILK 3.0","",35,60],
+      ["236","ORING","",5,10],["237","TURVAIN BOTTLE","",240,300],["238","MAXCIDE (L)","",430,500],
+      ["239","RUBEER BOUL (C)","",90,120],["240","RUBEER BOUL BIG","",150,200],["241","CERAMCO 3","",1350,1450],
+      ["242","ENDO MOTOR META X","",20000,23000],["243","MODEL HAND WASH","",1100,1200],["244","SURE-CORD","",200,250],
+      ["245","RUBEER BOUL (M)","",120,150]
+    ];
+
+    const PDF_STOCK_QTY = {
+      "76":7,"10":5,"172":2,"178":1,"87":149,"88":0,"89":0,"90":8,"221":13,"210":89,"192":20,"29":10,"191":17,"131":5,"73":2,
+      "118":10,"123":2,"137":7,"25":2,"96":12,"78":4,"14":11,"106":10,"196":7,"199":8,"197":4,"198":4,"205":210,"206":224,"211":16,
+      "132":71,"64":5,"22":2,"24":1,"129":8,"231":9,"56":3,"17":4,"74":3,"20":5,"241":27,"113":3,"224":30,"9":5,"7":3,"28":2,
+      "194":2,"162":44,"160":136,"150":100,"126":48,"167":20,"6":2,"148":24,"8":10,"72":51,"12":1,"117":8,"102":4,"79":5,"67":2,
+      "124":1,"51":13,"97":67,"98":60,"99":20,"100":28,"119":15,"121":1,"216":8,"217":2,"214":45,"215":15,"223":11,"109":9,"133":169,
+      "139":6,"45":9,"152":2,"66":4,"15":4,"154":27,"125":2,"242":1,"134":171,"140":21,"186":4,"204":17,"122":1,"13":5,"16":1,"60":3,
+      "61":1,"57":2,"128":1,"127":4,"58":2,"170":170,"68":2,"49":178,"65":6,"155":240,"108":2,"230":25,"35":6,"5":3,"103":4,"169":25,
+      "229":80,"75":2,"111":28,"104":491,"157":440,"171":24,"36":230,"43":90,"55":36,"168":221,"62":1,"11":6,"59":2,"147":12,"141":143,
+      "145":50,"153":335,"173":40,"32":3425,"151":262,"136":492,"149":45,"238":2,"165":4,"52":12,"83":69,"82":61,"84":48,"85":127,
+      "110":1,"201":2,"203":2,"202":3,"71":12,"116":1,"69":5,"189":6,"174":50,"243":2,"33":39,"37":1,"26":2,"31":20,"182":41,"30":52,
+      "166":19,"105":13,"2":5,"112":1,"54":10,"80":4,"44":59,"236":214,"179":114,"48":11,"50":4,"143":14,"135":45,"188":3,"63":40,
+      "120":65,"225":6,"42":1,"213":5,"212":10,"195":2,"209":20,"208":37,"207":48,"3":7,"21":1,"41":4,"142":129,"40":28,"39":60,"38":6,
+      "156":198,"101":420,"146":6,"144":24,"130":4,"187":3,"163":28,"164":4,"138":9,"27":2,"239":17,"245":1,"240":5,"159":23,"115":200,
+      "77":5,"181":6,"1":3,"18":135,"19":0,"235":17,"114":8,"233":21,"228":49,"70":27,"234":2,"219":3,"220":12,"218":38,"46":3,"47":19,
+      "53":4,"244":9,"91":31,"92":19,"93":28,"94":4,"95":31,"183":965,"184":87,"158":42,"190":16,"180":10,"161":26,"232":11,"237":2,
+      "107":2,"222":1,"227":15,"226":9,"185":2,"200":1,"86":10,"4":4,"175":5,"176":3,"23":2,"177":5,"193":6,"34":39
+    };
+
+    function getFreshPdfState() {
+      return {
+        products: PDF_PRODUCTS.map(([code, name, uom, buyRate, sellRate]) => ({
+          id: 'P-' + code, name, batch: code, uom: uom || '-',
+          buyRate, sellRate, qty: PDF_STOCK_QTY[code] ?? 0, expiry: ''
+        })),
+        purchases: [], sales: [], returns: [], invoiceCounter: 1001
+      };
+    }
+
+    let state = loadState();
+    let cart = [], purCart = [];
+    let selectedSaleProduct = null, selectedSaleQty = 0;
+    let selectedPurProduct = null, selectedPurQty = 0;
+    let dueTargetCustomer = '';
+    let saleMatches = [], saleHighlightIdx = 0;
+    let purMatches = [], purHighlightIdx = 0;
+    let toastTimer = null;
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+      const fresh = getFreshPdfState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      return fresh;
+    }
+
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function fmt(n) { return 'Tk. ' + Number(n || 0).toFixed(2); }
+
+    function showSaleToast(msg) {
+      const el = document.getElementById('saleToast');
+      document.getElementById('saleToastText').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => hideSaleToast(), 3500);
+    }
+    function hideSaleToast() { document.getElementById('saleToast').classList.remove('show'); }
+
+    function resetAllData() {
+      if (confirm('Clear all sales/purchases and reload exact PDF stock?')) {
+        state = getFreshPdfState(); saveState(); cart = []; purCart = [];
+    
+    renderAll(); toggleDrawer(false);
+      }
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('rightDrawer').classList.toggle('open', open);
+      document.getElementById('drawerBackdrop').classList.toggle('show', open);
+    }
+
+    function showSection(id, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      toggleDrawer(false);
+      renderAll();
+      if (id === 'sale') setTimeout(() => document.getElementById('saleSearch').focus(), 60);
+      if (id === 'purchase') setTimeout(() => document.getElementById('purSearch').focus(), 60);
+      if (id === 'customers') setTimeout(() => document.getElementById('customerSearch').focus(), 60);
+    }
+
+    document.getElementById('saleDate').value = todayStr();
+    document.getElementById('purDate').value = todayStr();
+    document.getElementById('retDate').value = todayStr();
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSaleModals(); closePurModals();
+        document.getElementById('duePayModal').classList.remove('show');
+        toggleDrawer(false);
+      }
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        if (document.getElementById('sale').classList.contains('active')) {
+          e.preventDefault();
+          const inp = document.getElementById('saleSearch'); inp.focus(); inp.select();
+        } else if (document.getElementById('purchase').classList.contains('active')) {
+          e.preventDefault();
+          const inp = document.getElementById('purSearch'); inp.focus(); inp.select();
+        }
+      }
+    });
+
+    document.getElementById('modalQtyInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goToRateModal(); } });
+    document.getElementById('modalRateInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmAddToCart(); } });
+    document.getElementById('modalPurQtyInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goToPurRateModal(); } });
+    document.getElementById('modalPurRateInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmAddToPurCart(); } });
+
+    function addProduct() {
+      const name = document.getElementById('prodName').value.trim();
+      const batch = document.getElementById('prodBatch').value.trim() || '-';
+      const uom = document.getElementById('prodUom').value.trim() || '-';
+      const buyRate = parseFloat(document.getElementById('prodBuyRate').value);
+      const sellRate = parseFloat(document.getElementById('prodSellRate').value);
+      const qty = parseInt(document.getElementById('prodQty').value, 10) || 0;
+      const expiry = document.getElementById('prodExpiry').value || '';
+      if (!name || isNaN(buyRate) || isNaN(sellRate)) { alert('Please enter Product Name, Purchase Rate, and Sale Rate.'); return; }
+      state.products.unshift({ id: 'P' + Date.now(), name, batch, uom, buyRate, sellRate, qty, expiry });
+      ['prodName','prodBatch','prodUom','prodBuyRate','prodSellRate','prodQty','prodExpiry'].forEach(id => document.getElementById(id).value = '');
+      saveState(); renderAll();
+    }
+
+    function deleteProduct(id) {
+      if (confirm('Delete this product from stock?')) { state.products = state.products.filter(p => p.id !== id); saveState(); renderAll(); }
+    }
+
+    function daysUntil(dateStr) {
+      if (!dateStr) return 9999;
+      return Math.ceil((new Date(dateStr) - new Date(todayStr())) / (1000 * 60 * 60 * 24));
+    }
+
+    function renderStockTable() {
+      const totalQty = state.products.reduce((s, p) => s + p.qty, 0);
+      const totalCost = state.products.reduce((s, p) => s + (p.qty * p.buyRate), 0);
+      const totalSale = state.products.reduce((s, p) => s + (p.qty * p.sellRate), 0);
+      document.getElementById('stockTotalQty').textContent = totalQty;
+      document.getElementById('stockTotalCost').textContent = fmt(totalCost);
+      document.getElementById('stockTotalSale').textContent = fmt(totalSale);
+      document.getElementById('stockCountLabel').textContent = state.products.length;
+
+      const q = (document.getElementById('stockFilter').value || '').toLowerCase();
+      const tbody = document.getElementById('stockTableBody');
+      const filtered = state.products.filter(p => p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q));
+      if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);">No products found.</td></tr>'; return; }
+
+      tbody.innerHTML = filtered.map(p => {
+        const d = daysUntil(p.expiry);
+        let status = '<span class="badge badge-ok">Good</span>';
+        if (p.expiry && d < 0) status = '<span class="badge badge-danger">Expired</span>';
+        else if (p.expiry && d <= 30) status = '<span class="badge badge-warn">Expiring (' + d + 'd)</span>';
+        else if (p.qty <= 5) status = '<span class="badge badge-warn">Low Stock</span>';
+        return `<tr>
+          <td>${p.batch}</td><td><strong>${p.name}</strong></td><td>${p.uom || '-'}</td>
+          <td>${fmt(p.buyRate)}</td><td>${fmt(p.sellRate)}</td><td>${p.qty}</td>
+          <td>${p.expiry || '-'}</td><td>${status}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Delete</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function populateProductDropdowns() {
+      const opts = state.products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.qty})</option>`).join('');
+      window._retProductOpts = opts; filterReturnProducts();
+    }
+
+    // Purchase Search & Keyboard
+    function onPurSearchInput() { purHighlightIdx = 0; renderPurSearch(); }
+    function handlePurSearchKeydown(e) {
+      if (!purMatches.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); purHighlightIdx = (purHighlightIdx + 1) % purMatches.length; updateHighlight('purSearchResults', purHighlightIdx); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); purHighlightIdx = (purHighlightIdx - 1 + purMatches.length) % purMatches.length; updateHighlight('purSearchResults', purHighlightIdx); }
+      else if (e.key === 'Enter') { e.preventDefault(); const chosen = purMatches[purHighlightIdx] || purMatches[0]; if (chosen) startGuidedPurchase(chosen.id); }
+    }
+
+    function renderPurSearch() {
+      const q = (document.getElementById('purSearch').value || '').trim().toLowerCase();
+      const box = document.getElementById('purSearchResults');
+      purMatches = state.products.filter(p => q === '' || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q));
+      document.getElementById('purMatchCount').textContent = `${purMatches.length} items`;
+      if (!purMatches.length) { box.innerHTML = '<div style="padding:12px;color:var(--muted);">No matching products.</div>'; return; }
+      if (purHighlightIdx >= purMatches.length) purHighlightIdx = 0;
+      box.innerHTML = purMatches.map((p, idx) => `
+        <div class="search-item ${idx === purHighlightIdx ? 'active-kb' : ''}" onclick="startGuidedPurchase('${p.id}')">
+          <div><strong>${p.name}</strong> <span style="font-size:12px;color:var(--muted);">(#${p.batch})</span><br><span style="font-size:12px;color:var(--muted);">Stock: ${p.qty}</span></div>
+          <div style="font-weight:700;color:var(--info);">${fmt(p.buyRate)}</div>
+        </div>`).join('');
+      updateHighlight('purSearchResults', purHighlightIdx);
+    }
+
+    function startGuidedPurchase(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+      selectedPurProduct = prod;
+      document.getElementById('purQtyModalInfo').textContent = `${prod.name} (Current Stock: ${prod.qty})`;
+      const inp = document.getElementById('modalPurQtyInput'); inp.value = '';
+      document.getElementById('purQtyModal').classList.add('show');
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function goToPurRateModal() {
+      const qty = parseInt(document.getElementById('modalPurQtyInput').value, 10);
+      if (!selectedPurProduct || isNaN(qty) || qty <= 0) { alert('Enter valid quantity.'); return; }
+      selectedPurQty = qty;
+      document.getElementById('purQtyModal').classList.remove('show');
+      document.getElementById('purRateModalInfo').textContent = `${selectedPurProduct.name} × ${qty}`;
+      const inp = document.getElementById('modalPurRateInput'); inp.value = selectedPurProduct.buyRate;
+      document.getElementById('purRateModal').classList.add('show');
+      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    }
+
+    function confirmAddToPurCart() {
+      const rate = parseFloat(document.getElementById('modalPurRateInput').value);
+      if (isNaN(rate) || rate < 0) { alert('Enter valid rate.'); return; }
+      purCart.push({ productId: selectedPurProduct.id, name: selectedPurProduct.name, qty: selectedPurQty, rate, subtotal: selectedPurQty * rate });
+      closePurModals();
+      const inp = document.getElementById('purSearch'); inp.value = ''; purHighlightIdx = 0;
+      renderPurSearch(); renderPurCart();
+      setTimeout(() => inp.focus(), 60);
+    }
+
+    function closePurModals() { document.getElementById('purQtyModal').classList.remove('show'); document.getElementById('purRateModal').classList.remove('show'); }
+    function removePurCartItem(i) { purCart.splice(i, 1); renderPurCart(); }
+
+    function renderPurCart() {
+      const tbody = document.getElementById('purCartTableBody');
+      if (!purCart.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">Cart is empty.</td></tr>'; document.getElementById('purSumTotal').textContent = fmt(0); return; }
+      tbody.innerHTML = purCart.map((item, i) => `<tr><td><strong>${item.name}</strong></td><td>${item.qty}</td><td>${fmt(item.rate)}</td><td><strong>${fmt(item.subtotal)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="removePurCartItem(${i})">X</button></td></tr>`).join('');
+      document.getElementById('purSumTotal').textContent = fmt(purCart.reduce((s, i) => s + i.subtotal, 0));
+    }
+
+    function completePurchase() {
+      if (!purCart.length) { alert('Purchase cart is empty!'); return; }
+      const supplier = document.getElementById('purSupplier').value.trim() || '-';
+      const date = document.getElementById('purDate').value || todayStr();
+      const expiry = document.getElementById('purExpiry').value || '';
+      for (const item of purCart) {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) { prod.qty += item.qty; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
+        state.purchases.unshift({ date, supplier, productName: item.name, qty: item.qty, rate: item.rate, total: item.subtotal });
+      }
+      purCart = []; document.getElementById('purSupplier').value = ''; document.getElementById('purExpiry').value = '';
+      saveState(); renderAll(); alert('Purchase saved and stock updated!');
+    }
+
+    function renderPurchaseTable() {
+      const tbody = document.getElementById('purchaseTableBody');
+      tbody.innerHTML = state.purchases.length ? state.purchases.map(p => `<tr><td>${p.date}</td><td>${p.supplier}</td><td>${p.productName}</td><td>${p.qty}</td><td>${fmt(p.rate)}</td><td><strong>${fmt(p.total)}</strong></td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No purchases yet.</td></tr>';
+    }
+
+    // Sale Search & Keyboard
+    function updateHighlight(boxId, idx) {
+      const box = document.getElementById(boxId);
+      const items = box.querySelectorAll('.search-item');
+      items.forEach((el, i) => el.classList.toggle('active-kb', i === idx));
+      if (items[idx]) items[idx].scrollIntoView({ block: 'nearest' });
+    }
+
+    function onSaleSearchInput() { saleHighlightIdx = 0; renderSaleSearch(); }
+    function handleSaleSearchKeydown(e) {
+      if (!saleMatches.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); saleHighlightIdx = (saleHighlightIdx + 1) % saleMatches.length; updateHighlight('saleSearchResults', saleHighlightIdx); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); saleHighlightIdx = (saleHighlightIdx - 1 + saleMatches.length) % saleMatches.length; updateHighlight('saleSearchResults', saleHighlightIdx); }
+      else if (e.key === 'Enter') { e.preventDefault(); const chosen = saleMatches[saleHighlightIdx] || saleMatches[0]; if (chosen) startGuidedAdd(chosen.id); }
+    }
+    function handleSaleResultsKeydown(e) { handleSaleSearchKeydown(e); }
+
+    function renderSaleSearch() {
+      const q = (document.getElementById('saleSearch').value || '').trim().toLowerCase();
+      const box = document.getElementById('saleSearchResults');
+      saleMatches = state.products.filter(p => p.qty > 0 && (q === '' || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q)));
+      document.getElementById('saleMatchCount').textContent = `${saleMatches.length} items`;
+      if (!saleMatches.length) { box.innerHTML = '<div style="padding:12px;color:var(--muted);">No in-stock matching products.</div>'; return; }
+      if (saleHighlightIdx >= saleMatches.length) saleHighlightIdx = 0;
+      box.innerHTML = saleMatches.map((p, idx) => `
+        <div class="search-item ${idx === saleHighlightIdx ? 'active-kb' : ''}" onclick="startGuidedAdd('${p.id}')">
+          <div><strong>${p.name}</strong> <span style="font-size:12px;color:var(--muted);">(#${p.batch})</span><br><span style="font-size:12px;color:var(--muted);">Stock: ${p.qty} ${p.uom || ''}</span></div>
+          <div style="font-weight:800;color:var(--primary);">${fmt(p.sellRate)}</div>
+        </div>`).join('');
+      updateHighlight('saleSearchResults', saleHighlightIdx);
+    }
+
+    function startGuidedAdd(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+      selectedSaleProduct = prod;
+      document.getElementById('qtyModalInfo').textContent = `${prod.name} (Available Stock: ${prod.qty})`;
+      const inp = document.getElementById('modalQtyInput'); inp.value = ''; inp.max = prod.qty;
+      document.getElementById('qtyModal').classList.add('show');
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function goToRateModal() {
+      const qty = parseInt(document.getElementById('modalQtyInput').value, 10);
+      if (!selectedSaleProduct || isNaN(qty) || qty <= 0) { alert('Enter valid quantity.'); return; }
+      if (qty > selectedSaleProduct.qty) { alert(`Only ${selectedSaleProduct.qty} in stock.`); return; }
+      selectedSaleQty = qty;
+      document.getElementById('qtyModal').classList.remove('show');
+      document.getElementById('rateModalInfo').textContent = `${selectedSaleProduct.name} × ${qty}`;
+      const inp = document.getElementById('modalRateInput'); inp.value = selectedSaleProduct.sellRate;
+      document.getElementById('rateModal').classList.add('show');
+      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    }
+
+    function confirmAddToCart() {
+      const rate = parseFloat(document.getElementById('modalRateInput').value);
+      if (isNaN(rate) || rate < 0) { alert('Enter valid rate.'); return; }
+      cart.push({ productId: selectedSaleProduct.id, name: selectedSaleProduct.name, buyRate: selectedSaleProduct.buyRate, qty: selectedSaleQty, saleRate: rate, subtotal: selectedSaleQty * rate });
+      closeSaleModals();
+      const inp = document.getElementById('saleSearch'); inp.value = ''; saleHighlightIdx = 0;
+      renderSaleSearch(); renderCart();
+      setTimeout(() => inp.focus(), 60);
+    }
+
+    function closeSaleModals() { document.getElementById('qtyModal').classList.remove('show'); document.getElementById('rateModal').classList.remove('show'); }
+    function removeCartItem(i) { cart.splice(i, 1); renderCart(); }
+
+    function renderCart() {
+      const tbody = document.getElementById('cartTableBody');
+      if (!cart.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);">Cart is empty.</td></tr>'; updateSaleTotals(); return; }
+      tbody.innerHTML = cart.map((item, i) => `<tr><td><strong>${item.name}</strong></td><td>${item.qty}</td><td>${fmt(item.saleRate)}</td><td><strong>${fmt(item.subtotal)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="removeCartItem(${i})">X</button></td></tr>`).join('');
+      updateSaleTotals();
+    }
+
+    function updateSaleTotals() {
+      const subtotal = cart.reduce((s, i) => s + i.subtotal, 0);
+      const discount = parseFloat(document.getElementById('saleDiscount').value) || 0;
+      const net = Math.max(0, subtotal - discount);
+      const paid = parseFloat(document.getElementById('salePaid').value) || 0;
+      document.getElementById('sumSubtotal').textContent = fmt(subtotal);
+      document.getElementById('sumNetTotal').textContent = fmt(net);
+      document.getElementById('sumDue').textContent = fmt(Math.max(0, net - paid));
+    }
+
+    function completeSale() {
+      if (!cart.length) { alert('Cart is empty!'); return; }
+      const customer = document.getElementById('saleCustomer').value.trim();
+      if (!customer) { alert('Enter Customer Name.'); return; }
+      const date = document.getElementById('saleDate').value || todayStr();
+      const discount = parseFloat(document.getElementById('saleDiscount').value) || 0;
+      const paymentMethod = document.getElementById('salePaymentMethod').value;
+      const subtotal = cart.reduce((s, i) => s + i.subtotal, 0);
+      const total = Math.max(0, subtotal - discount);
+      const paid = Math.min(total, parseFloat(document.getElementById('salePaid').value) || 0);
+      const due = Math.max(0, total - paid);
+      const cost = cart.reduce((s, i) => s + (i.buyRate * i.qty), 0);
+
+      for (const item of cart) {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) prod.qty = Math.max(0, prod.qty - item.qty);
+      }
+
+      const invNo = 'INV-' + state.invoiceCounter++;
+      const invoice = { invNo, date, customer, items: [...cart], subtotal, discount, total, cost, paid, due, profit: total - cost, paymentMethod };
+      state.sales.unshift(invoice);
+      saveState();
+
+      cart = []; saleHighlightIdx = 0;
+      document.getElementById('saleCustomer').value = '';
+      document.getElementById('saleDiscount').value = '0';
+      document.getElementById('salePaid').value = '0';
+      document.getElementById('salePaymentMethod').value = 'Cash';
+      document.getElementById('saleSearch').value = '';
+
+      renderAll();
+      showSaleToast(`Sale Completed: ${invNo} (${customer}) — Total ${fmt(total)}. Ready for next sale.`);
+      setTimeout(() => document.getElementById('saleSearch').focus(), 60);
+    }
+
+    
+    function filterReturnProducts() {
+      const sel = document.getElementById('retProduct');
+      if (!sel) return;
+      const q = (document.getElementById('retProductSearch')?.value || '').trim().toLowerCase();
+      const prevVal = sel.value;
+      const products = (typeof state !== 'undefined' && Array.isArray(state.products)) ? state.products : [];
+      if (products.length) {
+        const filtered = q
+          ? products.filter(p => String(p.name || '').toLowerCase().includes(q) || String(p.id || '').toLowerCase().includes(q))
+          : products;
+        sel.innerHTML = filtered.length
+          ? filtered.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.qty})</option>`).join('')
+          : '<option value="">No matching products</option>';
+      } else if (window._retProductOpts) {
+        const tmp = document.createElement('select');
+        tmp.innerHTML = window._retProductOpts;
+        const opts = [...tmp.options].filter(o => !q || o.textContent.toLowerCase().includes(q));
+        sel.innerHTML = opts.length ? opts.map(o => o.outerHTML).join('') : '<option value="">No matching products</option>';
+      }
+      if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+      }
+    }
+
+    function recordReturn() {
+      const type = document.getElementById('retType').value;
+      const prodId = document.getElementById('retProduct').value;
+      const party = document.getElementById('retParty').value.trim() || '-';
+      const qty = parseInt(document.getElementById('retQty').value, 10);
+      const amount = parseFloat(document.getElementById('retAmount').value);
+      const date = document.getElementById('retDate').value || todayStr();
+      if (!prodId || isNaN(qty) || qty <= 0 || isNaN(amount)) { alert('Fill required fields.'); return; }
+      const prod = state.products.find(p => p.id === prodId);
+      if (prod) prod.qty = type === 'Sale Return' ? prod.qty + qty : Math.max(0, prod.qty - qty);
+      state.returns.unshift({ date, type, productName: prod ? prod.name : '-', party, qty, amount });
+      ['retParty','retQty','retAmount'].forEach(id => document.getElementById(id).value = '');
+      saveState(); renderAll();
+    }
+
+    function renderReturnTable() {
+      const tbody = document.getElementById('returnTableBody');
+      tbody.innerHTML = state.returns.length ? state.returns.map(r => `<tr><td>${r.date}</td><td>${r.type}</td><td>${r.productName}</td><td>${r.party}</td><td>${r.qty}</td><td><strong>${fmt(r.amount)}</strong></td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No returns yet.</td></tr>';
+    }
+
+    // Customers Search & History
+    function clearCustomerSearch() {
+      document.getElementById('customerSearch').value = '';
+      closeCustomerHistory();
+      renderCustomersTable();
+    }
+
+    function openCustomerHistory(customerName) {
+      const rows = state.sales.filter(s => s.customer === customerName);
+      document.getElementById('customerHistoryTitle').textContent = `History — ${customerName}`;
+      document.getElementById('customerHistoryBody').innerHTML = rows.map(s => `
+        <tr>
+          <td><strong>${s.invNo}</strong></td>
+          <td>${s.date}</td>
+          <td>${s.items.map(i => `${i.name} (${i.qty})`).join(', ')}</td>
+          <td>${fmt(s.total)}</td>
+          <td>${fmt(s.paid)}</td>
+          <td style="color:${s.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(s.due)}</td>
+          <td>${s.paymentMethod}</td>
+        </tr>`).join('');
+      document.getElementById('customerHistoryCard').style.display = 'block';
+    }
+
+    function closeCustomerHistory() {
+      document.getElementById('customerHistoryCard').style.display = 'none';
+    }
+
+    function renderCustomersTable() {
+      const q = (document.getElementById('customerSearch')?.value || '').trim().toLowerCase();
+      const map = {};
+      state.sales.forEach(s => {
+        if (!map[s.customer]) map[s.customer] = { name: s.customer, invoices: 0, total: 0, paid: 0, due: 0, methods: new Set() };
+        map[s.customer].invoices++; map[s.customer].total += s.total; map[s.customer].paid += s.paid; map[s.customer].due += s.due; map[s.customer].methods.add(s.paymentMethod);
+      });
+      const list = Object.values(map).filter(c => !q || c.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('customerTableBody');
+      tbody.innerHTML = list.length ? list.map(c => `<tr>
+        <td><button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${c.name.replace(/'/g, "\\'")}')">${c.name}</button></td>
+        <td>${c.invoices}</td><td>${fmt(c.total)}</td><td>${fmt(c.paid)}</td>
+        <td style="color:${c.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(c.due)}</td>
+        <td>${[...c.methods].join(', ')}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${c.name.replace(/'/g, "\\'")}')">History</button>
+          ${c.due > 0 ? `<button class="btn btn-primary btn-sm" onclick="openDuePayModal('${c.name.replace(/'/g, "\\'")}', ${c.due})">Receive Due</button>` : '<span class="badge badge-ok">Paid</span>'}
+        </td>
+      </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No matching customers.</td></tr>';
+    }
+
+    function openDuePayModal(customer, due) {
+      dueTargetCustomer = customer;
+      document.getElementById('duePayInfo').textContent = `${customer} — Current Due: ${fmt(due)}`;
+      document.getElementById('duePayAmount').value = due.toFixed(2);
+      document.getElementById('duePayModal').classList.add('show');
+    }
+
+    function confirmDuePayment() {
+      let amount = parseFloat(document.getElementById('duePayAmount').value);
+      const method = document.getElementById('duePayMethod').value;
+      if (isNaN(amount) || amount <= 0) { alert('Enter valid amount.'); return; }
+      for (const s of state.sales) {
+        if (s.customer === dueTargetCustomer && s.due > 0 && amount > 0) {
+          const pay = Math.min(s.due, amount); s.paid += pay; s.due -= pay; s.paymentMethod = method; amount -= pay;
+        }
+      }
+      document.getElementById('duePayModal').classList.remove('show');
+      saveState(); renderAll();
+    }
+
+    function clearReportFilter() { document.getElementById('reportFrom').value = ''; document.getElementById('reportTo').value = ''; renderDashboard(); }
+    function inRange(d, f, t) { return (!f || d >= f) && (!t || d <= t); }
+
+    function renderDashboard() {
+      const f = document.getElementById('reportFrom').value, t = document.getElementById('reportTo').value;
+      const sales = state.sales.filter(s => inRange(s.date, f, t));
+      const purs = state.purchases.filter(p => inRange(p.date, f, t));
+      document.getElementById('kpiSales').textContent = fmt(sales.reduce((a, b) => a + b.total, 0));
+      document.getElementById('kpiPurchase').textContent = fmt(purs.reduce((a, b) => a + b.total, 0));
+      document.getElementById('kpiDue').textContent = fmt(sales.reduce((a, b) => a + b.due, 0));
+      document.getElementById('kpiLowStock').textContent = state.products.filter(p => p.qty <= 5).length;
+      document.getElementById('kpiExpiring').textContent = state.products.filter(p => p.expiry && daysUntil(p.expiry) <= 30).length;
+      const tbody = document.getElementById('recentSalesTable');
+      tbody.innerHTML = sales.length ? sales.map(s => `<tr><td><strong>${s.invNo}</strong></td><td>${s.date}</td><td>${s.customer}</td><td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td><td>${fmt(s.due)}</td><td>${s.paymentMethod}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No sales yet.</td></tr>';
+    }
+
+    function clearProfitFilter() { document.getElementById('profitFrom').value = ''; document.getElementById('profitTo').value = ''; renderProfitReport(); }
+    function renderProfitReport() {
+      const f = document.getElementById('profitFrom').value, t = document.getElementById('profitTo').value;
+      const sales = state.sales.filter(s => inRange(s.date, f, t));
+      const totalSales = sales.reduce((a, b) => a + b.total, 0);
+      const totalProfit = sales.reduce((a, b) => a + b.profit, 0);
+      document.getElementById('prTotalSales').textContent = fmt(totalSales);
+      document.getElementById('prTotalCost').textContent = fmt(totalSales - totalProfit);
+      document.getElementById('prNetProfit').textContent = fmt(totalProfit);
+      const tbody = document.getElementById('profitTableBody');
+      tbody.innerHTML = sales.length ? sales.map(s => `<tr><td><strong>${s.invNo}</strong></td><td>${s.date}</td><td>${s.customer}</td><td>${fmt(s.total)}</td><td>${fmt(s.total - s.profit)}</td><td style="color:var(--success);font-weight:700;">${fmt(s.profit)}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No sales records yet.</td></tr>';
+    }
+
+
+    const APP_PIN = "1234";
+    function checkPin() {
+      const val = (document.getElementById('loginPin').value || '').trim();
+      if (val === APP_PIN) {
+        sessionStorage.setItem('sds_auth_ok', '1');
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('loginError').style.display = 'none';
+      } else {
+        document.getElementById('loginError').style.display = 'block';
+      }
+    }
+    function logout() {
+      sessionStorage.removeItem('sds_auth_ok');
+      location.reload();
+    }
+
+    function renderAll() {
+      renderDashboard(); renderStockTable(); populateProductDropdowns();
+      renderPurchaseTable(); renderReturnTable(); renderCustomersTable();
+      renderSaleSearch(); renderCart(); renderPurSearch(); renderPurCart(); renderProfitReport();
+    }
+
+    if (sessionStorage.getItem('sds_auth_ok') === '1') {
+      const ls = document.getElementById('loginScreen');
+      if (ls) ls.style.display = 'none';
+    }
+    renderAll();
+
+    // === OVERRIDES & NEW FEATURES (ALL ORIGINAL DATA PRESERVED) ===
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'F3') {
+        e.preventDefault();
+        if (document.getElementById('sale').classList.contains('active')) {
+          const inp = document.getElementById('saleSearch'); inp.focus(); inp.select();
+        } else if (document.getElementById('purchase').classList.contains('active')) {
+          const inp = document.getElementById('purSearch'); inp.focus(); inp.select();
+        }
+      }
+    });
+
+    let stockFilterMode = 'all';
+    function setStockFilterMode(mode) {
+      stockFilterMode = mode;
+      ['tgNeg','tgNonZero','tgZero','tgLow','tgActive'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+      const map = { neg:'tgNeg', nonzero:'tgNonZero', zero:'tgZero', low:'tgLow', all:'tgActive' };
+      document.getElementById(map[mode] || 'tgActive')?.classList.add('active');
+      renderStockTable();
+    }
+
+    let quickStockProdId = null;
+    function openQuickAddStock(prodId) {
+      const p = state.products.find(x => x.id === prodId);
+      if (!p) return;
+      quickStockProdId = prodId;
+      document.getElementById('quickStockInfo').textContent = `${p.name} (Current Stock: ${p.qty})`;
+      document.getElementById('quickStockQty').value = 1;
+      document.getElementById('quickStockModal').classList.add('show');
+      setTimeout(() => { const inp = document.getElementById('quickStockQty'); inp.focus(); inp.select(); }, 50);
+    }
+    function confirmQuickAddStock() {
+      const addQty = parseInt(document.getElementById('quickStockQty').value, 10);
+      if (isNaN(addQty) || addQty <= 0) { alert('Enter valid quantity.'); return; }
+      const p = state.products.find(x => x.id === quickStockProdId);
+      if (p) { p.qty += addQty; saveState(); renderAll(); }
+      document.getElementById('quickStockModal').classList.remove('show');
+    }
+
+    renderStockTable = function() {
+      const totalQty = state.products.reduce((s, p) => s + p.qty, 0);
+      const totalCost = state.products.reduce((s, p) => s + (p.qty * p.buyRate), 0);
+      const totalSale = state.products.reduce((s, p) => s + (p.qty * p.sellRate), 0);
+      document.getElementById('stockTotalQty').textContent = totalQty;
+      document.getElementById('stockTotalCost').textContent = fmt(totalCost);
+      document.getElementById('stockTotalSale').textContent = fmt(totalSale);
+      document.getElementById('cntNeg').textContent = state.products.filter(p => p.qty < 0).length;
+      document.getElementById('cntNonZero').textContent = state.products.filter(p => p.qty > 0).length;
+      document.getElementById('cntZero').textContent = state.products.filter(p => p.qty === 0).length;
+      document.getElementById('cntLow').textContent = state.products.filter(p => p.qty > 0 && p.qty <= 5).length;
+      document.getElementById('cntAll').textContent = state.products.length;
+      const q = (document.getElementById('stockFilter').value || '').toLowerCase();
+      const tbody = document.getElementById('stockTableBody');
+      const filtered = state.products.filter(p => {
+        const matchText = p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q);
+        if (!matchText) return false;
+        if (stockFilterMode === 'neg') return p.qty < 0;
+        if (stockFilterMode === 'nonzero') return p.qty > 0;
+        if (stockFilterMode === 'zero') return p.qty === 0;
+        if (stockFilterMode === 'low') return p.qty > 0 && p.qty <= 5;
+        return true;
+      });
+      document.getElementById('stockCountLabel').textContent = filtered.length;
+      if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);">No products found.</td></tr>'; return; }
+      tbody.innerHTML = filtered.map(p => {
+        const d = daysUntil(p.expiry);
+        let status = '<span class="badge badge-ok">Good</span>';
+        if (p.expiry && d < 0) status = '<span class="badge badge-danger">Expired</span>';
+        else if (p.expiry && d <= 30) status = '<span class="badge badge-warn">Expiring (' + d + 'd)</span>';
+        else if (p.qty <= 0) status = '<span class="badge badge-danger">Zero Stock</span>';
+        else if (p.qty <= 5) status = '<span class="badge badge-warn">Low Stock</span>';
+        return `<tr>
+          <td>${p.batch}</td><td><strong>${p.name}</strong></td><td>${p.uom || '-'}</td>
+          <td>${fmt(p.buyRate)}</td><td><strong>${fmt(p.qty * p.buyRate)}</strong></td>
+          <td>${fmt(p.sellRate)}</td><td><strong style="color:var(--primary);">${fmt(p.qty * p.sellRate)}</strong></td>
+          <td><strong>${p.qty}</strong></td><td>${p.expiry || '-'}</td><td>${status}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-primary btn-sm" onclick="openQuickAddStock('${p.id}')">+ Stock</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    };
+
+    const _origStartGuidedAdd = startGuidedAdd;
+    startGuidedAdd = function(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+      if (prod.qty <= 0) { alert('Cannot sell: This product has 0 stock!'); return; }
+      _origStartGuidedAdd(prodId);
+    };
+
+    renderSaleSearch = function() {
+      const q = (document.getElementById('saleSearch').value || '').trim().toLowerCase();
+      const box = document.getElementById('saleSearchResults');
+      saleMatches = state.products.filter(p => q === '' || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q));
+      document.getElementById('saleMatchCount').textContent = `${saleMatches.filter(p => p.qty > 0).length} in stock`;
+      if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      if (!saleMatches.length) { box.innerHTML = '<div style="padding:12px;color:var(--muted);">No matching products.</div>'; return; }
+      if (saleHighlightIdx >= saleMatches.length) saleHighlightIdx = 0;
+      box.innerHTML = saleMatches.map((p, idx) => `
+        <div class="search-item ${idx === saleHighlightIdx ? 'active-kb' : ''}" style="${p.qty <= 0 ? 'opacity:0.55;' : ''}" onclick="startGuidedAdd('${p.id}')">
+          <div><strong>${p.name}</strong> <span style="font-size:12px;color:var(--muted);">(#${p.batch})</span><br><span style="font-size:12px;color:${p.qty <= 0 ? 'var(--danger)' : 'var(--muted)'};">Stock: ${p.qty} ${p.uom || ''} ${p.qty <= 0 ? '(Out of Stock)' : ''}</span></div>
+          <div style="font-weight:800;color:var(--primary);">${fmt(p.sellRate)}</div>
+        </div>`).join('');
+      updateHighlight('saleSearchResults', saleHighlightIdx);
+    };
+
+    renderCart = function() {
+      const tbody = document.getElementById('cartTableBody');
+      const emptyEl = document.getElementById('saleEmptyState');
+      if (!cart.length) { tbody.innerHTML = ''; if (emptyEl) emptyEl.style.display = 'flex'; updateSaleTotals(); return; }
+      if (emptyEl) emptyEl.style.display = 'none';
+      tbody.innerHTML = cart.map((item, i) => `<tr><td><strong>${item.name}</strong></td><td>${item.qty}</td><td>${fmt(item.saleRate)}</td><td><strong>${fmt(item.subtotal)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="removeCartItem(${i})">X</button></td></tr>`).join('');
+      updateSaleTotals();
+    };
+
+    renderPurSearch = function() {
+      const q = (document.getElementById('purSearch').value || '').trim().toLowerCase();
+      const box = document.getElementById('purSearchResults');
+      purMatches = state.products.filter(p => q === '' || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q));
+      document.getElementById('purMatchCount').textContent = `${purMatches.length} items`;
+      if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      if (!purMatches.length) { box.innerHTML = '<div style="padding:12px;color:var(--muted);">No matching products. Click "+ New Product" above.</div>'; return; }
+      if (purHighlightIdx >= purMatches.length) purHighlightIdx = 0;
+      box.innerHTML = purMatches.map((p, idx) => `
+        <div class="search-item ${idx === purHighlightIdx ? 'active-kb' : ''}" onclick="startGuidedPurchase('${p.id}')">
+          <div><strong>${p.name}</strong> <span style="font-size:12px;color:var(--muted);">(#${p.batch})</span><br><span style="font-size:12px;color:var(--muted);">Stock: ${p.qty}</span></div>
+          <div style="font-weight:700;color:var(--info);">${fmt(p.buyRate)}</div>
+        </div>`).join('');
+      updateHighlight('purSearchResults', purHighlightIdx);
+    };
+
+    renderPurCart = function() {
+      const tbody = document.getElementById('purCartTableBody');
+      const emptyEl = document.getElementById('purEmptyState');
+      if (!purCart.length) { tbody.innerHTML = ''; if (emptyEl) emptyEl.style.display = 'flex'; document.getElementById('purSumTotal').textContent = fmt(0); return; }
+      if (emptyEl) emptyEl.style.display = 'none';
+      tbody.innerHTML = purCart.map((item, i) => `<tr><td><strong>${item.name}</strong></td><td>${item.qty}</td><td>${fmt(item.rate)}</td><td><strong>${fmt(item.subtotal)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="removePurCartItem(${i})">X</button></td></tr>`).join('');
+      document.getElementById('purSumTotal').textContent = fmt(purCart.reduce((s, i) => s + i.subtotal, 0));
+    };
+
+    function renderCustomerDatalist() {
+      const dl = document.getElementById('savedCustomersList');
+      if (!dl) return;
+      const names = [...new Set(state.sales.map(s => s.customer).filter(Boolean))];
+      dl.innerHTML = names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"></option>`).join('');
+    }
+
+    function openQuickNewProductModal() {
+      ['qnName','qnBatch','qnUom','qnBuy','qnSell'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('qnQty').value = 1;
+      document.getElementById('quickNewProdModal').classList.add('show');
+      setTimeout(() => document.getElementById('qnName').focus(), 50);
+    }
+    function confirmQuickNewProduct() {
+      const name = document.getElementById('qnName').value.trim();
+      const batch = document.getElementById('qnBatch').value.trim() || String(Date.now()).slice(-4);
+      const uom = document.getElementById('qnUom').value.trim() || 'PCS';
+      const buyRate = parseFloat(document.getElementById('qnBuy').value);
+      const sellRate = parseFloat(document.getElementById('qnSell').value);
+      const qty = parseInt(document.getElementById('qnQty').value, 10);
+      if (!name || isNaN(buyRate) || isNaN(sellRate) || isNaN(qty) || qty <= 0) { alert('Please fill all required fields.'); return; }
+      const newProd = { id: 'P' + Date.now(), name, batch, uom, buyRate, sellRate, qty: 0, expiry: '' };
+      state.products.unshift(newProd);
+      saveState();
+      purCart.push({ productId: newProd.id, name, qty, rate: buyRate, subtotal: qty * buyRate });
+      document.getElementById('quickNewProdModal').classList.remove('show');
+      renderAll();
+    }
+
+    let customerPeriod = 'all';
+    function setCustomerPeriod(p) {
+      customerPeriod = p;
+      ['cpAll','cpDay','cpMonth','cpYear'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+      const map = { all:'cpAll', day:'cpDay', month:'cpMonth', year:'cpYear' };
+      document.getElementById(map[p] || 'cpAll')?.classList.add('active');
+      renderCustomersTable();
+    }
+    function matchPeriod(dateStr, period) {
+      if (period === 'all' || !dateStr) return true;
+      const now = new Date(todayStr());
+      const dt = new Date(dateStr);
+      const diffDays = (now - dt) / (1000 * 60 * 60 * 24);
+      if (period === 'day') return dateStr === todayStr();
+      if (period === 'month') return diffDays >= 0 && diffDays <= 30;
+      if (period === 'year') return diffDays >= 0 && diffDays <= 365;
+      return true;
+    }
+
+    openCustomerHistory = function(customerName) {
+      const rows = state.sales.filter(s => s.customer === customerName && matchPeriod(s.date, customerPeriod));
+      document.getElementById('customerHistoryTitle').textContent = `History — ${customerName} (${customerPeriod.toUpperCase()})`;
+      document.getElementById('customerHistoryBody').innerHTML = rows.length ? rows.map(s => `
+        <tr style="cursor:pointer;" onclick="openInvoiceMemo('${s.invNo}')">
+          <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">${s.invNo}</button></td>
+          <td>${s.date}</td>
+          <td>${s.items.map(i => `${i.name} (${i.qty})`).join(', ')}</td>
+          <td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td>
+          <td style="color:${s.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(s.due)}</td>
+          <td>${s.paymentMethod}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">Open Memo</button></td>
+        </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No invoices in this period.</td></tr>';
+      document.getElementById('customerHistoryCard').style.display = 'block';
+    };
+
+    renderCustomersTable = function() {
+      const q = (document.getElementById('customerSearch')?.value || '').trim().toLowerCase();
+      const map = {};
+      state.sales.filter(s => matchPeriod(s.date, customerPeriod)).forEach(s => {
+        if (!map[s.customer]) map[s.customer] = { name: s.customer, invoices: 0, total: 0, paid: 0, due: 0, methods: new Set() };
+        map[s.customer].invoices++; map[s.customer].total += s.total; map[s.customer].paid += s.paid; map[s.customer].due += s.due; map[s.customer].methods.add(s.paymentMethod);
+      });
+      const list = Object.values(map).filter(c => !q || c.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('customerTableBody');
+      tbody.innerHTML = list.length ? list.map(c => `<tr>
+        <td><button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${c.name.replace(/'/g, "\\'")}')">${c.name}</button></td>
+        <td>${c.invoices}</td><td>${fmt(c.total)}</td><td>${fmt(c.paid)}</td>
+        <td style="color:${c.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(c.due)}</td>
+        <td>${[...c.methods].join(', ')}</td>
+        <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${c.name.replace(/'/g, "\\'")}')">History</button>
+          ${c.due > 0 ? `<button class="btn btn-primary btn-sm" onclick="openDuePayModal('${c.name.replace(/'/g, "\\'")}', ${c.due})">Receive Due</button>` : '<span class="badge badge-ok">Paid</span>'}
+        </td>
+      </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No matching customers in this period.</td></tr>';
+    };
+
+    let purReportPeriod = 'all';
+    function setPurReportPeriod(p) {
+      purReportPeriod = p;
+      document.getElementById('purRepFrom').value = '';
+      document.getElementById('purRepTo').value = '';
+      ['prpAll','prpDay','prpMonth','prpYear'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+      const map = { all:'prpAll', day:'prpDay', month:'prpMonth', year:'prpYear' };
+      document.getElementById(map[p] || 'prpAll')?.classList.add('active');
+      renderPurchaseReport();
+    }
+    function clearPurRepFilter() { setPurReportPeriod('all'); }
+    function getFilteredPurchasesForReport() {
+      const f = document.getElementById('purRepFrom')?.value || '';
+      const t = document.getElementById('purRepTo')?.value || '';
+      return state.purchases.filter(p => (f || t) ? inRange(p.date, f, t) : matchPeriod(p.date, purReportPeriod));
+    }
+    function renderPurchaseReport() {
+      const tbody = document.getElementById('purReportTableBody');
+      if (!tbody) return;
+      const rows = getFilteredPurchasesForReport();
+      document.getElementById('prpCount').textContent = rows.length;
+      document.getElementById('prpQty').textContent = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('prpTotal').textContent = fmt(rows.reduce((s, r) => s + Number(r.total || 0), 0));
+      tbody.innerHTML = rows.length ? rows.map(p => `<tr><td>${p.date}</td><td>${p.supplier}</td><td>${p.productName}</td><td>${p.qty}</td><td>${fmt(p.rate)}</td><td><strong>${fmt(p.total)}</strong></td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No purchases in this period.</td></tr>';
+    }
+
+    function getSectionExportData(sectionKey) {
+      const stamp = todayStr();
+      if (sectionKey === 'stock') {
+        const q = (document.getElementById('stockFilter')?.value || '').toLowerCase();
+        const rows = state.products.filter(p => {
+          const ok = !q || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q);
+          if (!ok) return false;
+          if (stockFilterMode === 'neg') return p.qty < 0;
+          if (stockFilterMode === 'nonzero') return p.qty > 0;
+          if (stockFilterMode === 'zero') return p.qty === 0;
+          if (stockFilterMode === 'low') return p.qty > 0 && p.qty <= 5;
+          return true;
+        }).map(p => [p.batch, p.name, p.uom || '-', p.buyRate, Number((p.qty*p.buyRate).toFixed(2)), p.sellRate, Number((p.qty*p.sellRate).toFixed(2)), p.qty, p.expiry || '-']);
+        return { title: `Sylhet Dental Supply - Stock Report (${stamp})`, filename: `sylhet-dental-stock-${stamp}`, headers: ['Code','Product','UOM','Cost','Total Cost','Sale Rate','Total Sale','Qty','Expiry'], rows };
+      }
+      if (sectionKey === 'customers') {
+        const q = (document.getElementById('customerSearch')?.value || '').trim().toLowerCase();
+        const map = {};
+        state.sales.filter(s => matchPeriod(s.date, customerPeriod)).forEach(s => {
+          if (!map[s.customer]) map[s.customer] = { name: s.customer, invoices: 0, total: 0, paid: 0, due: 0, methods: new Set() };
+          map[s.customer].invoices++; map[s.customer].total += s.total; map[s.customer].paid += s.paid; map[s.customer].due += s.due; map[s.customer].methods.add(s.paymentMethod);
+        });
+        const rows = Object.values(map).filter(c => !q || c.name.toLowerCase().includes(q)).map(c => [c.name, c.invoices, Number(c.total.toFixed(2)), Number(c.paid.toFixed(2)), Number(c.due.toFixed(2)), [...c.methods].join(' / ')]);
+        return { title: `Sylhet Dental Supply - Customers & Due (${customerPeriod.toUpperCase()})`, filename: `sylhet-dental-customers-${stamp}`, headers: ['Customer','Invoices','Total Bought','Total Paid','Due','Methods'], rows };
+      }
+      if (sectionKey === 'purchase' || sectionKey === 'purchaseReport') {
+        const rows = getFilteredPurchasesForReport().map(p => [p.date, p.supplier, p.productName, p.qty, p.rate, p.total]);
+        return { title: `Sylhet Dental Supply - Purchase Report (${stamp})`, filename: `sylhet-dental-purchase-${stamp}`, headers: ['Date','Supplier','Product','Qty','Rate','Total'], rows };
+      }
+      if (sectionKey === 'returns') {
+        return { title: `Sylhet Dental Supply - Returns (${stamp})`, filename: `sylhet-dental-returns-${stamp}`, headers: ['Date','Type','Product','Party','Qty','Amount'], rows: state.returns.map(r => [r.date, r.type, r.productName, r.party, r.qty, r.amount]) };
+      }
+      if (sectionKey === 'profit') {
+        return { title: `Sylhet Dental Supply - Profit Report (${stamp})`, filename: `sylhet-dental-profit-${stamp}`, headers: ['Invoice','Date','Customer','Sale Total','Cost','Profit'], rows: state.sales.map(s => [s.invNo, s.date, s.customer, Number(s.total.toFixed(2)), Number((s.total-s.profit).toFixed(2)), Number(s.profit.toFixed(2))]) };
+      }
+      return { title: `Sylhet Dental Supply - Sales (${stamp})`, filename: `sylhet-dental-sales-${stamp}`, headers: ['Invoice','Date','Customer','Total','Paid','Due','Payment'], rows: state.sales.map(s => [s.invNo, s.date, s.customer, Number(s.total.toFixed(2)), Number(s.paid.toFixed(2)), Number(s.due.toFixed(2)), s.paymentMethod]) };
+    }
+
+    function openPrintWindow(title, headers, rows, footerHtml = '') {
+      const win = window.open('', '_blank', 'width=960,height=700');
+      if (!win) { alert('Please allow pop-ups in your browser to print.'); return; }
+      const thead = headers.map(h => `<th>${h}</th>`).join('');
+      const tbody = rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}" style="text-align:center;">No data</td></tr>`;
+      win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;}h2{margin:0 0 12px 0;color:#0f766e;}table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>${title}</h2><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>${footerHtml}<script>window.onload=function(){window.print();}<\/script></body></html>`);
+      win.document.close();
+    }
+
+    function downloadPdfFile(title, filename, headers, rows, extraLines = []) {
+      if (window.jspdf && window.jspdf.jsPDF) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: headers.length > 6 ? 'landscape' : 'portrait' });
+        doc.setFontSize(14); doc.text(title, 14, 16);
+        doc.autoTable({ startY: 22, head: [headers], body: rows.length ? rows : [headers.map(() => '-')], styles: { fontSize: 8.5 } });
+        if (extraLines.length) { let y = (doc.lastAutoTable?.finalY || 30) + 10; doc.setFontSize(10); extraLines.forEach(line => { doc.text(line, 14, y); y += 6; }); }
+        doc.save(filename + '.pdf');
+      } else { openPrintWindow(title, headers, rows); }
+    }
+
+    function downloadExcelFile(filename, headers, rows) {
+      if (window.XLSX) {
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Data');
+        XLSX.writeFile(wb, filename + '.xlsx');
+      } else {
+        const csv = [headers, ...rows].map(r => r.map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = filename + '.csv'; a.click();
+      }
+    }
+
+    function exportSection(sectionKey, mode) {
+      const exp = getSectionExportData(sectionKey);
+      if (mode === 'print') openPrintWindow(exp.title, exp.headers, exp.rows);
+      else if (mode === 'pdf') downloadPdfFile(exp.title, exp.filename, exp.headers, exp.rows);
+      else if (mode === 'excel') downloadExcelFile(exp.filename, exp.headers, exp.rows);
+    }
+
+    let activeMemoInvoice = null;
+    function openInvoiceMemo(invNo) {
+      const inv = state.sales.find(s => s.invNo === invNo);
+      if (!inv) return;
+      activeMemoInvoice = inv;
+      document.getElementById('memoHeaderMeta').innerHTML = `<div><strong>Invoice:</strong> ${inv.invNo}</div><div><strong>Date:</strong> ${inv.date}</div>`;
+      document.getElementById('memoCustomerMeta').innerHTML = `<div><strong>Customer:</strong> ${inv.customer}</div><div><strong>Payment:</strong> ${inv.paymentMethod}</div><div><strong>Items:</strong> ${inv.items.length}</div>`;
+      document.getElementById('memoItemsBody').innerHTML = inv.items.map((it, i) => `<tr><td>${i+1}</td><td><strong>${it.name}</strong></td><td>${it.qty}</td><td>${fmt(it.saleRate)}</td><td><strong>${fmt(it.subtotal)}</strong></td></tr>`).join('');
+      document.getElementById('memoSummaryBox').innerHTML = `<div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong>${fmt(inv.subtotal)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Discount:</span><strong>${fmt(inv.discount)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Net Total:</span><strong style="color:var(--primary);">${fmt(inv.total)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Paid:</span><strong style="color:var(--success);">${fmt(inv.paid)}</strong></div><div style="display:flex;justify-content:space-between;"><span>Due:</span><strong style="color:var(--danger);">${fmt(inv.due)}</strong></div>`;
+      document.getElementById('memoPrintModal').classList.add('show');
+    }
+    function closeMemoModal() { document.getElementById('memoPrintModal').classList.remove('show'); }
+    function printMemoPopup() {
+      if (!activeMemoInvoice) return;
+      const inv = activeMemoInvoice;
+      const rows = inv.items.map((it, i) => [i+1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]);
+      openPrintWindow(`Sylhet Dental Supply - Memo ${inv.invNo} (${inv.customer})`, ['#','Product','Qty','Rate','Amount'], rows, `<div style="margin-top:12px;text-align:right;font-size:13px;"><strong>Total: ${fmt(inv.total)} | Paid: ${fmt(inv.paid)} | Due: ${fmt(inv.due)}</strong></div>`);
+    }
+    function exportMemoPdf() {
+      if (!activeMemoInvoice) return;
+      const inv = activeMemoInvoice;
+      downloadPdfFile(`Sylhet Dental Supply - Memo ${inv.invNo} (${inv.customer})`, `memo-${inv.invNo}`, ['#','Product','Qty','Rate','Amount'], inv.items.map((it, i) => [i+1, it.name, it.qty, it.saleRate, it.subtotal]), [`Subtotal: ${fmt(inv.subtotal)}`, `Discount: ${fmt(inv.discount)}`, `Net Total: ${fmt(inv.total)}`, `Paid: ${fmt(inv.paid)}`, `Due: ${fmt(inv.due)}`]);
+    }
+    function exportMemoExcel() {
+      if (!activeMemoInvoice) return;
+      const inv = activeMemoInvoice;
+      const rows = inv.items.map((it, i) => [i+1, inv.invNo, inv.date, inv.customer, it.name, it.qty, it.saleRate, it.subtotal]);
+      rows.push(['', inv.invNo, inv.date, inv.customer, 'NET TOTAL', '', '', inv.total]);
+      rows.push(['', inv.invNo, inv.date, inv.customer, 'PAID', '', '', inv.paid]);
+      rows.push(['', inv.invNo, inv.date, inv.customer, 'DUE', '', '', inv.due]);
+      downloadExcelFile(`memo-${inv.invNo}`, ['#','Invoice','Date','Customer','Product','Qty','Rate','Amount'], rows);
+    }
+
+    const _origRenderAll = renderAll;
+    renderAll = function() {
+      _origRenderAll();
+      renderCustomerDatalist();
+      renderPurchaseReport();
+    };
+    renderAll();
+
+  </script>
+
+  <script>
+    let salesChartYear = Number(todayStr().slice(0, 4)) || 2026;
+    let salesChartType = 'bar';
+    let monthlySalesChartInstance = null;
+
+    function fmtShortK(n) {
+      const num = Number(n || 0);
+      if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
+      if (num >= 1000) return (num / 1000).toFixed(2) + 'K';
+      return num.toFixed(0);
+    }
+    function changeSalesYear(delta) { salesChartYear += delta; renderMonthlySalesChart(); }
+    function setSalesChartType(type) {
+      salesChartType = type;
+      document.getElementById('btnChartBar')?.classList.toggle('active', type === 'bar');
+      document.getElementById('btnChartLine')?.classList.toggle('active', type === 'line');
+      renderMonthlySalesChart();
+    }
+    function renderMonthlySalesChart() {
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      const totals = Array(12).fill(0);
+      (state.sales || []).forEach(s => {
+        if (!s.date) return;
+        const parts = s.date.split('-');
+        const y = Number(parts[0]);
+        const m = Number(parts[1]) - 1;
+        if (y === salesChartYear && m >= 0 && m < 12) totals[m] += Number(s.total || 0);
+      });
+      const yearTotal = totals.reduce((a, b) => a + b, 0);
+      let topIdx = 0;
+      for (let i = 1; i < 12; i++) if (totals[i] > totals[topIdx]) topIdx = i;
+
+      const titleEl = document.getElementById('salesChartTitle');
+      if (titleEl) titleEl.textContent = 'Monthly Sales - ' + salesChartYear;
+      const totEl = document.getElementById('chartTotalSalesShort');
+      if (totEl) totEl.textContent = fmtShortK(yearTotal);
+      const topNameEl = document.getElementById('chartTopMonthName');
+      if (topNameEl) topNameEl.textContent = yearTotal > 0 ? monthNames[topIdx] : '-';
+      const topValEl = document.getElementById('chartTopMonthVal');
+      if (topValEl) topValEl.textContent = totals[topIdx].toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const canvas = document.getElementById('monthlySalesChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (monthlySalesChartInstance) monthlySalesChartInstance.destroy();
+
+      const barValuePlugin = {
+        id: 'barValuePlugin',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = 'bold 11px "Segoe UI", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          chart.data.datasets[0].data.forEach((val, idx) => {
+            const meta = chart.getDatasetMeta(0).data[idx];
+            if (!meta) return;
+            const label = Number(val || 0).toFixed(0);
+            if (salesChartType === 'bar' && val > 0) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(label, meta.x, meta.y + 15);
+            } else {
+              ctx.fillStyle = '#475569';
+              ctx.fillText(label, meta.x, meta.y - 8);
+            }
+          });
+          ctx.restore();
+        }
+      };
+
+      monthlySalesChartInstance = new Chart(canvas, {
+        type: salesChartType,
+        data: {
+          labels: monthNames.map((_, i) => String(i + 1)),
+          datasets: [{
+            label: 'Sales',
+            data: totals,
+            backgroundColor: salesChartType === 'bar' ? '#56a8dc' : 'rgba(86, 168, 220, 0.2)',
+            borderColor: '#3b82f6',
+            borderWidth: salesChartType === 'line' ? 2.5 : 0,
+            fill: salesChartType === 'line',
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, title: { display: true, text: 'Month', color: '#475569', font: { size: 11 } } },
+            y: { beginAtZero: true, grid: { color: '#e2e8f0' }, ticks: { color: '#64748b', font: { size: 11 } } }
+          }
+        },
+        plugins: [barValuePlugin]
+      });
+    }
+
+    const _origRenderDashboard2 = renderDashboard;
+    renderDashboard = function() {
+      _origRenderDashboard2();
+      renderMonthlySalesChart();
+    };
+
+    function getFilteredSalesForCustomers() {
+      const f = document.getElementById('custFromDate')?.value || '';
+      const t = document.getElementById('custToDate')?.value || '';
+      return (state.sales || []).filter(s => (f || t) ? inRange(s.date, f, t) : matchPeriod(s.date, customerPeriod));
+    }
+    function onCustomerManualDateChange() {
+      ['cpAll','cpDay','cpMonth','cpYear'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+      renderCustomersTable();
+    }
+    function clearCustomerManualDates() {
+      const f = document.getElementById('custFromDate');
+      const t = document.getElementById('custToDate');
+      if (f) f.value = '';
+      if (t) t.value = '';
+      setCustomerPeriod('all');
+    }
+
+    const _origSetCustomerPeriod2 = setCustomerPeriod;
+    setCustomerPeriod = function(p) {
+      const f = document.getElementById('custFromDate');
+      const t = document.getElementById('custToDate');
+      if (f) f.value = '';
+      if (t) t.value = '';
+      _origSetCustomerPeriod2(p);
+    };
+
+    openCustomerHistory = function(customerName) {
+      const f = document.getElementById('custFromDate')?.value || '';
+      const t = document.getElementById('custToDate')?.value || '';
+      const label = (f || t) ? (f || 'Start') + ' to ' + (t || 'Now') : customerPeriod.toUpperCase();
+      const rows = getFilteredSalesForCustomers().filter(s => s.customer === customerName);
+      document.getElementById('customerHistoryTitle').textContent = 'History - ' + customerName + ' (' + label + ')';
+      document.getElementById('customerHistoryBody').innerHTML = rows.length ? rows.map(s => `
+        <tr style="cursor:pointer;" onclick="openInvoiceMemo('${s.invNo}')">
+          <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">${s.invNo}</button></td>
+          <td>${s.date}</td>
+          <td>${s.items.map(i => `${i.name} (${i.qty})`).join(', ')}</td>
+          <td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td>
+          <td style="color:${s.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(s.due)}</td>
+          <td>${s.paymentMethod}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">Open Memo</button></td>
+        </tr>`).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No invoices in this period.</td></tr>';
+      document.getElementById('customerHistoryCard').style.display = 'block';
+    };
+
+    renderCustomersTable = function() {
+      const q = (document.getElementById('customerSearch')?.value || '').trim().toLowerCase();
+      const map = {};
+      getFilteredSalesForCustomers().forEach(s => {
+        if (!map[s.customer]) map[s.customer] = { name: s.customer, invoices: 0, total: 0, paid: 0, due: 0, methods: new Set() };
+        map[s.customer].invoices++; map[s.customer].total += s.total; map[s.customer].paid += s.paid; map[s.customer].due += s.due; map[s.customer].methods.add(s.paymentMethod);
+      });
+      const list = Object.values(map).filter(c => !q || c.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('customerTableBody');
+      tbody.innerHTML = list.length ? list.map(c => {
+        const safe = c.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `<tr>
+          <td><button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${safe}')">${c.name}</button></td>
+          <td>${c.invoices}</td><td>${fmt(c.total)}</td><td>${fmt(c.paid)}</td>
+          <td style="color:${c.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(c.due)}</td>
+          <td>${[...c.methods].join(', ')}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="openCustomerHistory('${safe}')">History</button>
+            ${c.due > 0 ? `<button class="btn btn-primary btn-sm" onclick="openDuePayModal('${safe}', ${c.due})">Receive Due</button>` : '<span class="badge badge-ok">Paid</span>'}
+          </td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">No matching customers in this period.</td></tr>';
+    };
+
+    renderMonthlySalesChart();
+  </script>
+
+  <script>
+    window.addEventListener('error', function(ev) {
+      console.error('ERP JS Error:', ev.message, 'at line', ev.lineno);
+    });
+    (function() {
+      const origCheckPin = window.checkPin;
+      window.checkPin = function() {
+        const input = document.getElementById('loginPin');
+        const err = document.getElementById('loginError');
+        const screen = document.getElementById('loginScreen');
+        const val = (input ? input.value : '').trim();
+        if (val === '1234') {
+          try { sessionStorage.setItem('sds_auth_ok', '1'); } catch (e) {}
+          if (screen) {
+            screen.style.setProperty('display', 'none', 'important');
+            screen.remove();
+          }
+          if (err) err.style.display = 'none';
+          if (typeof origCheckPin === 'function') {
+            try { origCheckPin(); } catch (e) {}
+          }
+        } else if (err) {
+          err.style.display = 'block';
+        }
+      };
+    })();
+  
+    // === PURCHASE-STYLE SALE & STOCK RETURNS ===
+    let retCart = [];
+    let selectedRetProduct = null, selectedRetQty = 0;
+    let retMatches = [], retHighlightIdx = 0;
+
+    function onRetSearchInput() { retHighlightIdx = 0; renderRetSearch(); }
+    function handleRetSearchKeydown(e) {
+      if (!retMatches.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); retHighlightIdx = (retHighlightIdx + 1) % retMatches.length; updateHighlight('retSearchResults', retHighlightIdx); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); retHighlightIdx = (retHighlightIdx - 1 + retMatches.length) % retMatches.length; updateHighlight('retSearchResults', retHighlightIdx); }
+      else if (e.key === 'Enter') { e.preventDefault(); const chosen = retMatches[retHighlightIdx] || retMatches[0]; if (chosen) startGuidedReturn(chosen.id); }
+    }
+
+    function renderRetSearch() {
+      const inp = document.getElementById('retSearch');
+      const box = document.getElementById('retSearchResults');
+      if (!inp || !box) return;
+      const q = (inp.value || '').trim().toLowerCase();
+      retMatches = state.products.filter(p => q === '' || p.name.toLowerCase().includes(q) || String(p.batch).toLowerCase().includes(q));
+      const cnt = document.getElementById('retMatchCount');
+      if (cnt) cnt.textContent = `${retMatches.length} items`;
+      if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+      box.style.display = 'block';
+      if (!retMatches.length) { box.innerHTML = '<div style="padding:12px;color:var(--muted);">No matching products.</div>'; return; }
+      if (retHighlightIdx >= retMatches.length) retHighlightIdx = 0;
+      box.innerHTML = retMatches.map((p, idx) => `
+        <div class="search-item ${idx === retHighlightIdx ? 'active-kb' : ''}" onclick="startGuidedReturn('${p.id}')">
+          <div><strong>${p.name}</strong> <span style="font-size:12px;color:var(--muted);">(#${p.batch})</span><br><span style="font-size:12px;color:var(--muted);">Stock: ${p.qty}</span></div>
+          <div style="font-weight:700;color:var(--primary);">${fmt(p.sellRate)}</div>
+        </div>`).join('');
+      updateHighlight('retSearchResults', retHighlightIdx);
+    }
+
+    function startGuidedReturn(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+      selectedRetProduct = prod;
+      document.getElementById('retQtyModalInfo').textContent = `${prod.name} (Current Stock: ${prod.qty})`;
+      const inp = document.getElementById('modalRetQtyInput'); inp.value = '';
+      document.getElementById('retQtyModal').classList.add('show');
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function goToRetRateModal() {
+      const qty = parseInt(document.getElementById('modalRetQtyInput').value, 10);
+      if (!selectedRetProduct || isNaN(qty) || qty <= 0) { alert('Enter valid quantity.'); return; }
+      selectedRetQty = qty;
+      document.getElementById('retQtyModal').classList.remove('show');
+      const retType = document.getElementById('retType')?.value || 'Sale Return';
+      const defaultRate = retType === 'Stock Return' ? selectedRetProduct.buyRate : selectedRetProduct.sellRate;
+      document.getElementById('retRateModalInfo').textContent = `${selectedRetProduct.name} × ${qty} (${retType})`;
+      const inp = document.getElementById('modalRetRateInput'); inp.value = defaultRate;
+      document.getElementById('retRateModal').classList.add('show');
+      setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    }
+
+    function confirmAddToRetCart() {
+      const rate = parseFloat(document.getElementById('modalRetRateInput').value);
+      if (isNaN(rate) || rate < 0) { alert('Enter valid rate.'); return; }
+      retCart.push({ productId: selectedRetProduct.id, name: selectedRetProduct.name, qty: selectedRetQty, rate, subtotal: selectedRetQty * rate });
+      closeRetModals();
+      const inp = document.getElementById('retSearch'); inp.value = ''; retHighlightIdx = 0;
+      renderRetSearch(); renderRetCart();
+      setTimeout(() => inp.focus(), 60);
+    }
+
+    function closeRetModals() {
+      document.getElementById('retQtyModal')?.classList.remove('show');
+      document.getElementById('retRateModal')?.classList.remove('show');
+    }
+
+    function removeRetCartItem(i) { retCart.splice(i, 1); renderRetCart(); }
+
+    function renderRetCart() {
+      const tbody = document.getElementById('retCartTableBody');
+      const emptyEl = document.getElementById('retEmptyState');
+      const totEl = document.getElementById('retSumTotal');
+      if (!tbody) return;
+      if (!retCart.length) {
+        tbody.innerHTML = '';
+        if (emptyEl) emptyEl.style.display = 'flex';
+        if (totEl) totEl.textContent = fmt(0);
+        return;
+      }
+      if (emptyEl) emptyEl.style.display = 'none';
+      tbody.innerHTML = retCart.map((item, i) => `<tr><td><strong>${item.name}</strong></td><td>${item.qty}</td><td>${fmt(item.rate)}</td><td><strong>${fmt(item.subtotal)}</strong></td><td><button class="btn btn-danger btn-sm" onclick="removeRetCartItem(${i})">X</button></td></tr>`).join('');
+      if (totEl) totEl.textContent = fmt(retCart.reduce((s, i) => s + i.subtotal, 0));
+    }
+
+    function completeReturnCart() {
+      if (!retCart.length) { alert('Return cart is empty!'); return; }
+      const type = document.getElementById('retType')?.value || 'Sale Return';
+      const party = (document.getElementById('retParty')?.value || '').trim() || '-';
+      const date = document.getElementById('retDate')?.value || todayStr();
+      for (const item of retCart) {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          prod.qty = type === 'Sale Return' ? prod.qty + item.qty : Math.max(0, prod.qty - item.qty);
+        }
+        state.returns.unshift({ date, type, productName: item.name, party, qty: item.qty, amount: item.subtotal });
+      }
+      retCart = [];
+      if (document.getElementById('retParty')) document.getElementById('retParty').value = '';
+      saveState();
+      renderAll();
+      alert('Return submitted and stock updated!');
+    }
+
+    document.getElementById('modalRetQtyInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goToRetRateModal(); } });
+    document.getElementById('modalRetRateInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmAddToRetCart(); } });
+
+    if (typeof renderAll === 'function') {
+      const _origRenderAllRet = renderAll;
+      renderAll = function() {
+        _origRenderAllRet();
+        renderRetSearch();
+        renderRetCart();
+      };
+      renderRetSearch();
+      renderRetCart();
+    }
+
+  </script>
+</body>
+</html>
