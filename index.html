@@ -645,7 +645,7 @@
           <div class="form-group"><label>UOM</label><input type="text" id="prodUom" placeholder="PCS / BOX"></div>
           <div class="form-group"><label>Purchase Rate (Tk.) *</label><input type="number" id="prodBuyRate" min="0" step="0.01"></div>
           <div class="form-group"><label>Default Sale Rate (Tk.) *</label><input type="number" id="prodSellRate" min="0" step="0.01"></div>
-          <div class="form-group"><label>Opening Stock Qty</label><input type="number" id="prodQty" min="0"></div>
+          <div class="form-group"><label>Opening Stock Qty</label><input type="number" id="prodQty" min="0" step="any"></div>
           <div class="form-group"><label>Expiry Date</label><input type="date" id="prodExpiry"></div>
           <button class="btn btn-primary" onclick="addProduct()">Add Product</button>
         </div>
@@ -976,7 +976,7 @@
     <div class="modal">
       <h3>Quick Add Stock</h3>
       <p id="quickStockInfo"></p>
-      <div class="form-group" style="margin-bottom:10px;"><label>Add Quantity (+)</label><input type="number" id="quickStockQty" min="1" value="1"></div>
+      <div class="form-group" style="margin-bottom:10px;"><label>Add Quantity (+)</label><input type="number" id="quickStockQty" min="0.01" step="any" value="0.1"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="document.getElementById('quickStockModal').classList.remove('show')">Cancel</button>
         <button class="btn btn-primary" onclick="confirmQuickAddStock()">Add to Stock</button>
@@ -1165,6 +1165,11 @@
 
     function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     function fmt(n) { return 'Tk. ' + Number(n || 0).toFixed(2); }
+    function fmtQty(n) {
+      const num = Number(n || 0);
+      return Number.isInteger(num) ? String(num) : String(Math.round(num * 10000) / 10000);
+    }
+
 
     function showSaleToast(msg) {
       const el = document.getElementById('saleToast');
@@ -1233,7 +1238,7 @@
       const uom = document.getElementById('prodUom').value.trim() || '-';
       const buyRate = parseFloat(document.getElementById('prodBuyRate').value);
       const sellRate = parseFloat(document.getElementById('prodSellRate').value);
-      const qty = parseInt(document.getElementById('prodQty').value, 10) || 0;
+      const qty = parseFloat(document.getElementById('prodQty').value) || 0;
       const expiry = document.getElementById('prodExpiry').value || '';
       if (!name || isNaN(buyRate) || isNaN(sellRate)) { alert('Please enter Product Name, Purchase Rate, and Sale Rate.'); return; }
       state.products.unshift({ id: 'P' + Date.now(), name, batch, uom, buyRate, sellRate, qty, expiry });
@@ -1254,7 +1259,7 @@
       const totalQty = state.products.reduce((s, p) => s + p.qty, 0);
       const totalCost = state.products.reduce((s, p) => s + (p.qty * p.buyRate), 0);
       const totalSale = state.products.reduce((s, p) => s + (p.qty * p.sellRate), 0);
-      document.getElementById('stockTotalQty').textContent = totalQty;
+      document.getElementById('stockTotalQty').textContent = fmtQty(totalQty);
       document.getElementById('stockTotalCost').textContent = fmt(totalCost);
       document.getElementById('stockTotalSale').textContent = fmt(totalSale);
       document.getElementById('stockCountLabel').textContent = state.products.length;
@@ -1697,10 +1702,10 @@
       setTimeout(() => { const inp = document.getElementById('quickStockQty'); inp.focus(); inp.select(); }, 50);
     }
     function confirmQuickAddStock() {
-      const addQty = parseInt(document.getElementById('quickStockQty').value, 10);
+      const addQty = parseFloat(document.getElementById('quickStockQty').value);
       if (isNaN(addQty) || addQty <= 0) { alert('Enter valid quantity.'); return; }
       const p = state.products.find(x => x.id === quickStockProdId);
-      if (p) { p.qty += addQty; saveState(); renderAll(); }
+      if (p) { p.qty = Math.round((Number(p.qty || 0) + addQty) * 10000) / 10000; saveState(); renderAll(); }
       document.getElementById('quickStockModal').classList.remove('show');
     }
 
@@ -1708,7 +1713,7 @@
       const totalQty = state.products.reduce((s, p) => s + p.qty, 0);
       const totalCost = state.products.reduce((s, p) => s + (p.qty * p.buyRate), 0);
       const totalSale = state.products.reduce((s, p) => s + (p.qty * p.sellRate), 0);
-      document.getElementById('stockTotalQty').textContent = totalQty;
+      document.getElementById('stockTotalQty').textContent = fmtQty(totalQty);
       document.getElementById('stockTotalCost').textContent = fmt(totalCost);
       document.getElementById('stockTotalSale').textContent = fmt(totalSale);
       document.getElementById('cntNeg').textContent = state.products.filter(p => p.qty < 0).length;
@@ -1740,7 +1745,7 @@
           <td>${p.batch}</td><td><strong>${p.name}</strong></td><td>${p.uom || '-'}</td>
           <td>${fmt(p.buyRate)}</td><td><strong>${fmt(p.qty * p.buyRate)}</strong></td>
           <td>${fmt(p.sellRate)}</td><td><strong style="color:var(--primary);">${fmt(p.qty * p.sellRate)}</strong></td>
-          <td><strong>${p.qty}</strong></td><td>${p.expiry || '-'}</td><td>${status}</td>
+          <td><strong>${fmtQty(p.qty)}</strong></td><td>${p.expiry || '-'}</td><td>${status}</td>
           <td style="white-space:nowrap;">
             <button class="btn btn-primary btn-sm" onclick="openQuickAddStock('${p.id}')">+ Stock</button>
             <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">Delete</button>
