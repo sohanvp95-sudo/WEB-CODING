@@ -598,7 +598,7 @@
         </div>
         <div class="card pos-right">
           <h3>Purchase & Supplier Details</h3>
-          <div class="form-group" style="margin-bottom:11px;"><label>Supplier Name (optional)</label><input type="text" id="purSupplier" placeholder="Leave blank if not needed"></div>
+          <div class="form-group" style="margin-bottom:11px;"><label>Supplier Name (optional)</label><input type="text" id="purSupplier" list="savedSuppliersList" placeholder="Leave blank if not needed" autocomplete="off"><datalist id="savedSuppliersList"></datalist></div>
           <div class="form-group" style="margin-bottom:11px;"><label>Purchase Date (optional)</label><input type="date" id="purDate"></div>
           <div class="form-group" style="margin-bottom:14px;"><label>New Expiry Date (optional)</label><input type="date" id="purExpiry"></div>
 
@@ -1359,6 +1359,13 @@
         if (prod) { prod.qty += item.qty; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
         state.purchases.unshift({ date, supplier, productName: item.name, qty: item.qty, rate: item.rate, total: item.subtotal });
       }
+      if (supplier !== '-') {
+        const savedSuppliers = JSON.parse(localStorage.getItem('sds_saved_suppliers') || '[]');
+        if (!savedSuppliers.includes(supplier)) {
+          savedSuppliers.unshift(supplier);
+          localStorage.setItem('sds_saved_suppliers', JSON.stringify(savedSuppliers));
+        }
+      }
       purCart = []; document.getElementById('purSupplier').value = ''; document.getElementById('purExpiry').value = '';
       saveState(); renderAll(); alert('Purchase saved and stock updated!');
     }
@@ -2025,10 +2032,21 @@
       downloadExcelFile(`memo-${inv.invNo}`, ['#','Invoice','Date','Customer','Product','Qty','Rate','Amount'], rows);
     }
 
+
+    function renderSupplierDatalist() {
+      const dl = document.getElementById('savedSuppliersList');
+      if (!dl) return;
+      const savedExtra = JSON.parse(localStorage.getItem('sds_saved_suppliers') || '[]');
+      const fromPurchases = (state.purchases || []).map(p => p.supplier).filter(n => n && n !== '-');
+      const names = [...new Set([...savedExtra, ...fromPurchases])];
+      dl.innerHTML = names.map(n => `<option value="${n.replace(/"/g, '&quot;')}"></option>`).join('');
+    }
+
     const _origRenderAll = renderAll;
     renderAll = function() {
       _origRenderAll();
       renderCustomerDatalist();
+      renderSupplierDatalist();
       renderPurchaseReport();
     };
     renderAll();
