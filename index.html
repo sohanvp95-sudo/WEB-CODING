@@ -927,7 +927,7 @@
     <div class="modal">
       <h3>Step 1: Enter Quantity</h3>
       <p id="qtyModalInfo"></p>
-      <div class="form-group"><label>Quantity</label><input type="number" id="modalQtyInput" min="1"></div>
+      <div class="form-group"><label>Quantity</label><input type="number" id="modalQtyInput" min="0.01" step="any"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closeSaleModals()">Cancel</button>
         <button class="btn btn-primary" onclick="goToRateModal()">Next: Sale Rate →</button>
@@ -951,7 +951,7 @@
     <div class="modal">
       <h3>Step 1: Purchase Quantity</h3>
       <p id="purQtyModalInfo"></p>
-      <div class="form-group"><label>Quantity</label><input type="number" id="modalPurQtyInput" min="1"></div>
+      <div class="form-group"><label>Quantity</label><input type="number" id="modalPurQtyInput" min="0.01" step="any"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="closePurModals()">Cancel</button>
         <button class="btn btn-primary" onclick="goToPurRateModal()">Next: Purchase Rate →</button>
@@ -1012,7 +1012,7 @@
       <div class="form-group" style="margin-bottom:8px;"><label>UOM</label><input type="text" id="qnUom" placeholder="PCS / BOX"></div>
       <div class="form-group" style="margin-bottom:8px;"><label>Purchase Rate (Tk.) *</label><input type="number" id="qnBuy" min="0" step="0.01"></div>
       <div class="form-group" style="margin-bottom:8px;"><label>Sale Rate (Tk.) *</label><input type="number" id="qnSell" min="0" step="0.01"></div>
-      <div class="form-group" style="margin-bottom:8px;"><label>Purchase Qty *</label><input type="number" id="qnQty" min="1" value="1"></div>
+      <div class="form-group" style="margin-bottom:8px;"><label>Purchase Qty *</label><input type="number" id="qnQty" min="0.01" step="any" value="1"></div>
       <div class="modal-actions">
         <button class="btn btn-secondary" onclick="document.getElementById('quickNewProdModal').classList.remove('show')">Cancel</button>
         <button class="btn btn-primary" onclick="confirmQuickNewProduct()">Save & Add to Purchase</button>
@@ -1370,7 +1370,7 @@
     }
 
     function goToPurRateModal() {
-      const qty = parseInt(document.getElementById('modalPurQtyInput').value, 10);
+      const qty = parseFloat(document.getElementById('modalPurQtyInput').value);
       if (!selectedPurProduct || isNaN(qty) || qty <= 0) { alert('Enter valid quantity.'); return; }
       selectedPurQty = qty;
       document.getElementById('purQtyModal').classList.remove('show');
@@ -1407,7 +1407,7 @@
       const expiry = document.getElementById('purExpiry').value || '';
       for (const item of purCart) {
         const prod = state.products.find(p => p.id === item.productId);
-        if (prod) { prod.qty += item.qty; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
+        if (prod) { prod.qty = Math.round((Number(prod.qty || 0) + item.qty) * 10000) / 10000; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
         state.purchases.unshift({ date, supplier, productName: item.name, qty: item.qty, rate: item.rate, total: item.subtotal });
       }
       if (supplier !== '-') {
@@ -1469,7 +1469,7 @@
     }
 
     function goToRateModal() {
-      const qty = parseInt(document.getElementById('modalQtyInput').value, 10);
+      const qty = parseFloat(document.getElementById('modalQtyInput').value);
       if (!selectedSaleProduct || isNaN(qty) || qty <= 0) { alert('Enter valid quantity.'); return; }
       if (qty > selectedSaleProduct.qty) { alert(`Only ${selectedSaleProduct.qty} in stock.`); return; }
       selectedSaleQty = qty;
@@ -1525,7 +1525,7 @@
 
       for (const item of cart) {
         const prod = state.products.find(p => p.id === item.productId);
-        if (prod) prod.qty = Math.max(0, prod.qty - item.qty);
+        if (prod) prod.qty = Math.max(0, Math.round((Number(prod.qty || 0) - item.qty) * 10000) / 10000);
       }
 
       const invNo = 'INV-' + state.invoiceCounter++;
@@ -1879,7 +1879,7 @@
       const uom = document.getElementById('qnUom').value.trim() || 'PCS';
       const buyRate = parseFloat(document.getElementById('qnBuy').value);
       const sellRate = parseFloat(document.getElementById('qnSell').value);
-      const qty = parseInt(document.getElementById('qnQty').value, 10);
+      const qty = parseFloat(document.getElementById('qnQty').value);
       if (!name || isNaN(buyRate) || isNaN(sellRate) || isNaN(qty) || qty <= 0) { alert('Please fill all required fields.'); return; }
       const newProd = { id: 'P' + Date.now(), name, batch, uom, buyRate, sellRate, qty: 0, expiry: '' };
       state.products.unshift(newProd);
@@ -1966,7 +1966,7 @@
       if (!tbody) return;
       const rows = getFilteredPurchasesForReport();
       document.getElementById('prpCount').textContent = rows.length;
-      document.getElementById('prpQty').textContent = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('prpQty').textContent = fmtQty(rows.reduce((s, r) => s + Number(r.qty || 0), 0));
       document.getElementById('prpTotal').textContent = fmt(rows.reduce((s, r) => s + Number(r.total || 0), 0));
       tbody.innerHTML = rows.length ? rows.map(p => `<tr><td>${p.date}</td><td>${p.supplier}</td><td>${p.productName}</td><td>${p.qty}</td><td>${fmt(p.rate)}</td><td><strong>${fmt(p.total)}</strong></td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No purchases in this period.</td></tr>';
     }
@@ -2505,7 +2505,7 @@
       const memoNo = 'PUR-' + (1000 + state.purMemoCounter++);
       for (const item of purCart) {
         const prod = state.products.find(p => p.id === item.productId);
-        if (prod) { prod.qty += item.qty; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
+        if (prod) { prod.qty = Math.round((Number(prod.qty || 0) + item.qty) * 10000) / 10000; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
         state.purchases.unshift({ memoNo, date, supplier, productName: item.name, qty: item.qty, rate: item.rate, total: item.subtotal });
       }
       if (supplier !== '-') {
@@ -2613,7 +2613,7 @@
       if (!tbody) return;
       const rows = getFilteredPurchasesForReport();
       document.getElementById('prpCount').textContent = rows.length;
-      document.getElementById('prpQty').textContent = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('prpQty').textContent = fmtQty(rows.reduce((s, r) => s + Number(r.qty || 0), 0));
       document.getElementById('prpTotal').textContent = fmt(rows.reduce((s, r) => s + Number(r.total || 0), 0));
 
       const q = (document.getElementById('purSupplierSearch')?.value || '').trim().toLowerCase();
