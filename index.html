@@ -486,7 +486,7 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Due</th><th>Payment</th></tr>
+              <tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Due</th><th>Payment</th><th>Action</th></tr>
             </thead>
             <tbody id="recentSalesTable"></tbody>
           </table>
@@ -1041,6 +1041,7 @@
         <button class="btn btn-secondary" onclick="closeMemoModal()">Close</button>
         <button class="btn btn-excel" onclick="exportMemoExcel()">Excel (.xlsx)</button>
         <button class="btn btn-pdf" onclick="exportMemoPdf()">Save PDF</button>
+        <button class="btn btn-danger" onclick="if(activeMemoInvoice)deleteSale(activeMemoInvoice.invNo)">Delete Sale</button>
         <button class="btn btn-print" onclick="printMemoPopup()">Print Memo</button>
       </div>
     </div>
@@ -2643,6 +2644,118 @@
     renderPurchaseReport();
     updateSaleTotals();
   </script>
+
+
+<script>
+  // === DELETE SALE OPTION (RESTORES STOCK) ===
+  window._activeHistoryCustomer = null;
+
+  function deleteSale(invNo) {
+    const idx = (state.sales || []).findIndex(s => s.invNo === invNo);
+    if (idx === -1) return;
+    const inv = state.sales[idx];
+    if (!confirm('Are you sure you want to delete sale ' + inv.invNo + ' (' + inv.customer + ', ' + fmt(inv.total) + ')?\n\nProduct stock will be restored automatically.')) {
+      return;
+    }
+    // Restore stock quantities
+    (inv.items || []).forEach(item => {
+      const prod = (state.products || []).find(p => p.id === item.productId || p.name === item.name);
+      if (prod) {
+        prod.qty = Math.round((Number(prod.qty || 0) + Number(item.qty || 0)) * 10000) / 10000;
+      }
+    });
+    // Remove invoice
+    state.sales.splice(idx, 1);
+    saveState();
+
+    // Close memo modal if open for this invoice
+    if (typeof activeMemoInvoice !== 'undefined' && activeMemoInvoice && activeMemoInvoice.invNo === invNo) {
+      closeMemoModal();
+    }
+
+    renderAll();
+
+    // Refresh or close customer history card
+    if (window._activeHistoryCustomer) {
+      const remaining = getFilteredSalesForCustomers().filter(s => s.customer === window._activeHistoryCustomer);
+      if (remaining.length > 0) {
+        openCustomerHistory(window._activeHistoryCustomer);
+      } else {
+        closeCustomerHistory();
+      }
+    }
+
+    if (typeof showSaleToast === 'function') {
+      showSaleToast('Deleted ' + invNo + ' and restored stock.');
+    }
+  }
+
+  // Override openCustomerHistory to include Delete button per invoice row
+  openCustomerHistory = function(customerName) {
+    window._activeHistoryCustomer = customerName;
+    const f = document.getElementById('custFromDate')?.value || '';
+    const t = document.getElementById('custToDate')?.value || '';
+    const label = (f || t) ? (f || 'Start') + ' to ' + (t || 'Now') : customerPeriod.toUpperCase();
+    const rows = getFilteredSalesForCustomers().filter(s => s.customer === customerName);
+    const totalCustProfit = rows.reduce((sum, s) => sum + Number(s.profit !== undefined ? s.profit : (s.total - (s.cost || 0))), 0);
+    document.getElementById('customerHistoryTitle').innerHTML = 'History - ' + customerName + ' (' + label + ') <span class="badge badge-ok" style="margin-left:8px;font-size:12px;">Total Profit: ' + fmt(totalCustProfit) + '</span>';
+    document.getElementById('customerHistoryBody').innerHTML = rows.length ? rows.map(s => {
+      const profit = Number(s.profit !== undefined ? s.profit : (s.total - (s.cost || 0)));
+      const safeInv = String(s.invNo || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `
+      <tr style="cursor:pointer;" onclick="openInvoiceMemo('${safeInv}')">
+        <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${safeInv}')">${s.invNo}</button></td>
+        <td>${s.date}</td>
+        <td>${(s.items || []).map(i => `${i.name} (${i.qty})`).join(', ')}</td>
+        <td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td>
+        <td style="color:${s.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(s.due)}</td>
+        <td style="color:var(--success);font-weight:700;">${fmt(profit)}</td>
+        <td>${s.paymentMethod}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${safeInv}')">Open Memo</button>
+          <button class="btn btn-danger btn-sm" style="margin-left:4px;" onclick="event.stopPropagation();deleteSale('${safeInv}')">Delete</button>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted);">No invoices in this period.</td></tr>';
+    document.getElementById('customerHistoryCard').style.display = 'block';
+  };
+
+  // Override closeCustomerHistory to clear active customer
+  const _origCloseCustomerHistory = closeCustomerHistory;
+  closeCustomerHistory = function() {
+    window._activeHistoryCustomer = null;
+    if (typeof _origCloseCustomerHistory === 'function') _origCloseCustomerHistory();
+    else document.getElementById('customerHistoryCard').style.display = 'none';
+  };
+
+  // Override renderDashboard to also add a Delete button in Recent Sales Invoices
+  const _origRenderDashboardForDelete = renderDashboard;
+  renderDashboard = function() {
+    _origRenderDashboardForDelete();
+    const tbody = document.getElementById('recentSalesTable');
+    if (!tbody) return;
+    const f = document.getElementById('reportFrom').value, t = document.getElementById('reportTo').value;
+    const sales = state.sales.filter(s => inRange(s.date, f, t));
+    tbody.innerHTML = sales.length ? sales.map(s => {
+      const safeInv = String(s.invNo || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `<tr>
+        <td><strong>${s.invNo}</strong></td>
+        <td>${s.date}</td>
+        <td>${s.customer}</td>
+        <td>${fmt(s.total)}</td>
+        <td>${fmt(s.paid)}</td>
+        <td>${fmt(s.due)}</td>
+        <td>${s.paymentMethod}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-danger btn-sm" onclick="deleteSale('${safeInv}')">Delete</button>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No sales yet.</td></tr>';
+  };
+
+  // Initial render update
+  renderDashboard();
+</script>
 
 </body>
 </html>
