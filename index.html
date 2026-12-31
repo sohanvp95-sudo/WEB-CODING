@@ -1483,7 +1483,25 @@
     function confirmAddToCart() {
       const rate = parseFloat(document.getElementById('modalRateInput').value);
       if (isNaN(rate) || rate < 0) { alert('Enter valid rate.'); return; }
-      cart.push({ productId: selectedSaleProduct.id, name: selectedSaleProduct.name, buyRate: selectedSaleProduct.buyRate, qty: selectedSaleQty, saleRate: rate, subtotal: selectedSaleQty * rate });
+      const existing = cart.find(i => i.productId === selectedSaleProduct.id && i.saleRate === rate);
+      if (existing) {
+        const newQty = Math.round((Number(existing.qty) + Number(selectedSaleQty)) * 10000) / 10000;
+        if (newQty > selectedSaleProduct.qty) {
+          alert(`Only ${selectedSaleProduct.qty} in stock (Already in cart: ${existing.qty}).`);
+          return;
+        }
+        existing.qty = newQty;
+        existing.subtotal = Math.round(newQty * rate * 100) / 100;
+      } else {
+        cart.push({
+          productId: selectedSaleProduct.id,
+          name: selectedSaleProduct.name,
+          buyRate: selectedSaleProduct.buyRate,
+          qty: selectedSaleQty,
+          saleRate: rate,
+          subtotal: Math.round(selectedSaleQty * rate * 100) / 100
+        });
+      }
       closeSaleModals();
       const inp = document.getElementById('saleSearch'); inp.value = ''; saleHighlightIdx = 0;
       renderSaleSearch(); renderCart();
