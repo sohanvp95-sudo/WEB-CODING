@@ -1483,7 +1483,12 @@
     function confirmAddToCart() {
       const rate = parseFloat(document.getElementById('modalRateInput').value);
       if (isNaN(rate) || rate < 0) { alert('Enter valid rate.'); return; }
-      const existing = cart.find(i => i.productId === selectedSaleProduct.id && i.saleRate === rate);
+      const cleanRate = Math.round(rate * 100) / 100;
+      const cleanName = String(selectedSaleProduct.name || '').trim().toLowerCase();
+      const existing = cart.find(i =>
+        (i.productId === selectedSaleProduct.id || String(i.name || '').trim().toLowerCase() === cleanName) &&
+        Math.abs(Number(i.saleRate) - cleanRate) < 0.0001
+      );
       if (existing) {
         const newQty = Math.round((Number(existing.qty) + Number(selectedSaleQty)) * 10000) / 10000;
         if (newQty > selectedSaleProduct.qty) {
@@ -1491,15 +1496,15 @@
           return;
         }
         existing.qty = newQty;
-        existing.subtotal = Math.round(newQty * rate * 100) / 100;
+        existing.subtotal = Math.round(newQty * existing.saleRate * 100) / 100;
       } else {
         cart.push({
           productId: selectedSaleProduct.id,
           name: selectedSaleProduct.name,
           buyRate: selectedSaleProduct.buyRate,
           qty: selectedSaleQty,
-          saleRate: rate,
-          subtotal: Math.round(selectedSaleQty * rate * 100) / 100
+          saleRate: cleanRate,
+          subtotal: Math.round(selectedSaleQty * cleanRate * 100) / 100
         });
       }
       closeSaleModals();
@@ -1844,6 +1849,23 @@
     };
 
     renderCart = function() {
+      const merged = [];
+      for (const item of cart) {
+        const keyName = String(item.name || '').trim().toLowerCase();
+        const keyRate = Math.round(Number(item.saleRate || 0) * 100) / 100;
+        const found = merged.find(m =>
+          (m.productId && item.productId && m.productId === item.productId && Math.abs(m._rate - keyRate) < 0.0001) ||
+          (m._name === keyName && Math.abs(m._rate - keyRate) < 0.0001)
+        );
+        if (found) {
+          found.qty = Math.round((Number(found.qty) + Number(item.qty)) * 10000) / 10000;
+          found.subtotal = Math.round(found.qty * found.saleRate * 100) / 100;
+        } else {
+          merged.push({ ...item, _name: keyName, _rate: keyRate });
+        }
+      }
+      cart = merged.map(({ _name, _rate, ...rest }) => rest);
+
       const tbody = document.getElementById('cartTableBody');
       const emptyEl = document.getElementById('saleEmptyState');
       if (!cart.length) { tbody.innerHTML = ''; if (emptyEl) emptyEl.style.display = 'flex'; updateSaleTotals(); return; }
