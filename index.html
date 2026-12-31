@@ -546,7 +546,7 @@
               <option value="Nagad">Nagad</option><option value="Bank">Bank</option><option value="Due">Due (Credit)</option>
             </select>
           </div>
-          <div class="form-group" style="margin-bottom:14px;"><label>Paid Amount (Tk.)</label><input type="number" id="salePaid" value="0" min="0" oninput="onSalePaidManualInput()"></div>
+          <div class="form-group" style="margin-bottom:14px;"><label>Paid Amount (Tk.)</label><input type="number" id="salePaid" value="0" min="0" oninput="updateSaleTotals()"></div>
 
           <div class="pos-right-bottom">
             <div style="background:#f8fafc; padding:14px; border-radius:8px; border:1.5px solid var(--border); margin-bottom:12px;">
@@ -799,7 +799,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Invoice</th><th>Date</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Profit</th><th>Method</th><th>Memo</th></tr></thead>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Items</th><th>Total</th><th>Paid</th><th>Due</th><th>Method</th><th>Memo</th></tr></thead>
             <tbody id="customerHistoryBody"></tbody>
           </table>
         </div>
@@ -837,30 +837,11 @@
         <div class="kpi-card"><div class="kpi-label">Total Purchase Amount</div><div class="kpi-value teal" id="prpTotal">Tk. 0.00</div></div>
       </div>
       <div class="card">
-        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px;">
-          <h3 style="margin:0; border:none; padding:0;">Supplier Summary (Click History to view memos by date)</h3>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <input type="text" id="purSupplierSearch" class="search-input-colored" placeholder="Search supplier name..." oninput="renderPurchaseReport()" style="width:240px; padding:6px 10px; font-size:13px;">
-            <button class="btn btn-secondary btn-sm" onclick="clearPurSupplierSearch()">Clear</button>
-          </div>
-        </div>
+        <h3>Purchase Details</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Supplier Name</th><th>Memos</th><th>Total Qty</th><th>Total Amount</th><th>Last Purchase Date</th><th>Action</th></tr></thead>
+            <thead><tr><th>Date</th><th>Supplier</th><th>Product</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
             <tbody id="purReportTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card" id="supplierHistoryCard" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-          <h3 style="margin:0; border:none; padding:0;" id="supplierHistoryTitle">Supplier Purchase History</h3>
-          <button class="btn btn-secondary btn-sm" onclick="closeSupplierHistory()">Close History</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Memo</th><th>Date</th><th>Products</th><th>Total Qty</th><th>Total Amount</th><th>Action</th></tr></thead>
-            <tbody id="supplierHistoryBody"></tbody>
           </table>
         </div>
       </div>
@@ -1042,32 +1023,6 @@
         <button class="btn btn-excel" onclick="exportMemoExcel()">Excel (.xlsx)</button>
         <button class="btn btn-pdf" onclick="exportMemoPdf()">Save PDF</button>
         <button class="btn btn-print" onclick="printMemoPopup()">Print Memo</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="purMemoModal">
-    <div class="memo-box">
-      <div class="memo-head">
-        <div>
-          <h2 style="margin:0;color:#0f766e;">Sylhet Dental Supply</h2>
-          <div style="font-size:12.5px;color:#475569;">Supplier Purchase Memo</div>
-        </div>
-        <div style="text-align:right;" id="purMemoHeaderMeta"></div>
-      </div>
-      <div class="memo-meta" id="purMemoSupplierMeta"></div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>#</th><th>Date</th><th>Product</th><th>Qty</th><th>Rate</th><th>Subtotal</th></tr></thead>
-          <tbody id="purMemoItemsBody"></tbody>
-        </table>
-      </div>
-      <div class="memo-summary" id="purMemoSummaryBox"></div>
-      <div class="modal-actions">
-        <button class="btn btn-secondary" onclick="closePurMemoModal()">Close</button>
-        <button class="btn btn-excel" onclick="exportPurMemoExcel()">Excel (.xlsx)</button>
-        <button class="btn btn-pdf" onclick="exportPurMemoPdf()">Save PDF</button>
-        <button class="btn btn-print" onclick="printPurMemoPopup()">Print Memo</button>
       </div>
     </div>
   </div>
@@ -2013,224 +1968,7 @@
       if (!win) { alert('Please allow pop-ups in your browser to print.'); return; }
       const thead = headers.map(h => `<th>${h}</th>`).join('');
       const tbody = rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}" style="text-align:center;">No data</td></tr>`;
-      win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;}h2{margin:0 0 12px 0;color:#0f766e;}table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>${title}</h2><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>${footerHtml}<script>window.onload=function(){window.print();}<\/script>
-  <script>
-    // === 1. SALE / BILLING (POS): AUTO FULL PAID AMOUNT ===
-    window._salePaidManuallyEdited = false;
-
-    function onSalePaidManualInput() {
-      window._salePaidManuallyEdited = true;
-      updateSaleTotals();
-    }
-
-    updateSaleTotals = function() {
-      const subtotal = cart.reduce((s, i) => s + i.subtotal, 0);
-      const discount = parseFloat(document.getElementById('saleDiscount').value) || 0;
-      const net = Math.max(0, subtotal - discount);
-      const paidEl = document.getElementById('salePaid');
-      if (paidEl && !window._salePaidManuallyEdited) {
-        paidEl.value = net > 0 ? Number(net.toFixed(2)) : 0;
-      }
-      const paid = parseFloat(paidEl ? paidEl.value : 0) || 0;
-      document.getElementById('sumSubtotal').textContent = fmt(subtotal);
-      document.getElementById('sumNetTotal').textContent = fmt(net);
-      document.getElementById('sumDue').textContent = fmt(Math.max(0, net - paid));
-    };
-
-    const _origCompleteSale = completeSale;
-    completeSale = function() {
-      _origCompleteSale();
-      window._salePaidManuallyEdited = false;
-      updateSaleTotals();
-    };
-
-    // === 2. CUSTOMERS & DUE LEDGER: SHOW PROFIT IN HISTORY & MEMO ===
-    openCustomerHistory = function(customerName) {
-      const f = document.getElementById('custFromDate')?.value || '';
-      const t = document.getElementById('custToDate')?.value || '';
-      const label = (f || t) ? (f || 'Start') + ' to ' + (t || 'Now') : customerPeriod.toUpperCase();
-      const rows = getFilteredSalesForCustomers().filter(s => s.customer === customerName);
-      const totalCustProfit = rows.reduce((sum, s) => sum + Number(s.profit !== undefined ? s.profit : (s.total - (s.cost || 0))), 0);
-      document.getElementById('customerHistoryTitle').innerHTML = 'History - ' + customerName + ' (' + label + ') <span class="badge badge-ok" style="margin-left:8px;font-size:12px;">Total Profit: ' + fmt(totalCustProfit) + '</span>';
-      document.getElementById('customerHistoryBody').innerHTML = rows.length ? rows.map(s => {
-        const profit = Number(s.profit !== undefined ? s.profit : (s.total - (s.cost || 0)));
-        return `
-        <tr style="cursor:pointer;" onclick="openInvoiceMemo('${s.invNo}')">
-          <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">${s.invNo}</button></td>
-          <td>${s.date}</td>
-          <td>${s.items.map(i => `${i.name} (${i.qty})`).join(', ')}</td>
-          <td>${fmt(s.total)}</td><td>${fmt(s.paid)}</td>
-          <td style="color:${s.due > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${fmt(s.due)}</td>
-          <td style="color:var(--success);font-weight:700;">${fmt(profit)}</td>
-          <td>${s.paymentMethod}</td>
-          <td><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openInvoiceMemo('${s.invNo}')">Open Memo</button></td>
-        </tr>`;
-      }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted);">No invoices in this period.</td></tr>';
-      document.getElementById('customerHistoryCard').style.display = 'block';
-    };
-
-    const _origOpenInvoiceMemo = openInvoiceMemo;
-    openInvoiceMemo = function(invNo) {
-      _origOpenInvoiceMemo(invNo);
-      const inv = state.sales.find(s => s.invNo === invNo);
-      if (!inv) return;
-      const profit = Number(inv.profit !== undefined ? inv.profit : (inv.total - (inv.cost || 0)));
-      const box = document.getElementById('memoSummaryBox');
-      if (box && !box.innerHTML.includes('Total Profit:')) {
-        box.innerHTML += `<div style="display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px dashed #94a3b8;"><span><strong>Total Profit:</strong></span><strong style="color:var(--success);font-size:15px;">${fmt(profit)}</strong></div>`;
-      }
-    };
-
-    // === 3. PURCHASE REPORT: GROUPED BY SUPPLIER + HISTORY & MEMO ===
-    completePurchase = function() {
-      if (!purCart.length) { alert('Purchase cart is empty!'); return; }
-      const supplier = document.getElementById('purSupplier').value.trim() || '-';
-      const date = document.getElementById('purDate').value || todayStr();
-      const expiry = document.getElementById('purExpiry').value || '';
-      if (!state.purMemoCounter) state.purMemoCounter = 1;
-      const memoNo = 'PUR-' + (1000 + state.purMemoCounter++);
-      for (const item of purCart) {
-        const prod = state.products.find(p => p.id === item.productId);
-        if (prod) { prod.qty += item.qty; prod.buyRate = item.rate; if (expiry) prod.expiry = expiry; }
-        state.purchases.unshift({ memoNo, date, supplier, productName: item.name, qty: item.qty, rate: item.rate, total: item.subtotal });
-      }
-      if (supplier !== '-') {
-        const savedSuppliers = JSON.parse(localStorage.getItem('sds_saved_suppliers') || '[]');
-        if (!savedSuppliers.includes(supplier)) {
-          savedSuppliers.unshift(supplier);
-          localStorage.setItem('sds_saved_suppliers', JSON.stringify(savedSuppliers));
-        }
-      }
-      purCart = []; document.getElementById('purSupplier').value = ''; document.getElementById('purExpiry').value = '';
-      saveState(); renderAll(); alert('Purchase saved (' + memoNo + ') and stock updated!');
-    };
-
-    function clearPurSupplierSearch() {
-      const inp = document.getElementById('purSupplierSearch');
-      if (inp) inp.value = '';
-      closeSupplierHistory();
-      renderPurchaseReport();
-    }
-
-    function closeSupplierHistory() {
-      const card = document.getElementById('supplierHistoryCard');
-      if (card) card.style.display = 'none';
-    }
-
-    function groupPurchasesByMemo(rows) {
-      const map = {};
-      rows.forEach(p => {
-        const key = p.memoNo || (p.supplier + '|' + p.date);
-        const label = p.memoNo || ('MEMO-' + p.date);
-        if (!map[key]) {
-          map[key] = { key, memoNo: label, date: p.date, supplier: p.supplier || '-', items: [], totalQty: 0, total: 0 };
-        }
-        map[key].items.push(p);
-        map[key].totalQty += Number(p.qty || 0);
-        map[key].total += Number(p.total || 0);
-      });
-      return Object.values(map).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    }
-
-    let _activePurMemos = {};
-    let _activePurMemoObj = null;
-
-    function openSupplierHistory(supplierName) {
-      const rows = getFilteredPurchasesForReport().filter(p => (p.supplier || '-') === supplierName);
-      const memos = groupPurchasesByMemo(rows);
-      _activePurMemos = {};
-      memos.forEach(m => { _activePurMemos[m.key] = m; });
-      const title = document.getElementById('supplierHistoryTitle');
-      if (title) title.textContent = 'Purchase History — ' + supplierName;
-      const body = document.getElementById('supplierHistoryBody');
-      if (body) {
-        body.innerHTML = memos.length ? memos.map(m => {
-          const safeKey = m.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-          return `<tr style="cursor:pointer;" onclick="openPurMemo('${safeKey}')">
-            <td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openPurMemo('${safeKey}')">${m.memoNo}</button></td>
-            <td><strong>${m.date}</strong></td>
-            <td>${m.items.map(i => `${i.productName} (${i.qty})`).join(', ')}</td>
-            <td>${m.totalQty}</td>
-            <td><strong>${fmt(m.total)}</strong></td>
-            <td><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openPurMemo('${safeKey}')">Open Memo</button></td>
-          </tr>`;
-        }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No purchases in this period.</td></tr>';
-      }
-      const card = document.getElementById('supplierHistoryCard');
-      if (card) card.style.display = 'block';
-    }
-
-    function openPurMemo(key) {
-      const m = _activePurMemos[key];
-      if (!m) return;
-      _activePurMemoObj = m;
-      document.getElementById('purMemoHeaderMeta').innerHTML = `<div><strong>Memo:</strong> ${m.memoNo}</div><div><strong>Date:</strong> ${m.date}</div>`;
-      document.getElementById('purMemoSupplierMeta').innerHTML = `<div><strong>Supplier:</strong> ${m.supplier}</div><div><strong>Total Items:</strong> ${m.items.length}</div><div><strong>Total Qty:</strong> ${m.totalQty}</div>`;
-      document.getElementById('purMemoItemsBody').innerHTML = m.items.map((it, i) => `<tr><td>${i+1}</td><td>${it.date}</td><td><strong>${it.productName}</strong></td><td>${it.qty}</td><td>${fmt(it.rate)}</td><td><strong>${fmt(it.total)}</strong></td></tr>`).join('');
-      document.getElementById('purMemoSummaryBox').innerHTML = `<div style="display:flex;justify-content:space-between;"><span>Total Quantity:</span><strong>${m.totalQty}</strong></div><div style="display:flex;justify-content:space-between;"><span>Total Purchase Amount:</span><strong style="color:var(--primary);font-size:16px;">${fmt(m.total)}</strong></div>`;
-      document.getElementById('purMemoModal').classList.add('show');
-    }
-
-    function closePurMemoModal() { document.getElementById('purMemoModal')?.classList.remove('show'); }
-
-    function printPurMemoPopup() {
-      if (!_activePurMemoObj) return;
-      const m = _activePurMemoObj;
-      const rows = m.items.map((it, i) => [i+1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]);
-      openPrintWindow(`Sylhet Dental Supply - Purchase Memo ${m.memoNo} (${m.supplier})`, ['#','Date','Product','Qty','Rate','Amount'], rows, `<div style="margin-top:12px;text-align:right;font-size:13px;"><strong>Total Qty: ${m.totalQty} | Total Amount: ${fmt(m.total)}</strong></div>`);
-    }
-
-    function exportPurMemoPdf() {
-      if (!_activePurMemoObj) return;
-      const m = _activePurMemoObj;
-      downloadPdfFile(`Sylhet Dental Supply - Purchase Memo ${m.memoNo} (${m.supplier})`, `pur-memo-${m.memoNo}`, ['#','Date','Product','Qty','Rate','Amount'], m.items.map((it, i) => [i+1, it.date, it.productName, it.qty, it.rate, it.total]), [`Supplier: ${m.supplier}`, `Date: ${m.date}`, `Total Qty: ${m.totalQty}`, `Total Amount: ${fmt(m.total)}`]);
-    }
-
-    function exportPurMemoExcel() {
-      if (!_activePurMemoObj) return;
-      const m = _activePurMemoObj;
-      const rows = m.items.map((it, i) => [i+1, m.memoNo, it.date, m.supplier, it.productName, it.qty, it.rate, it.total]);
-      rows.push(['', m.memoNo, m.date, m.supplier, 'TOTAL', m.totalQty, '', m.total]);
-      downloadExcelFile(`pur-memo-${m.memoNo}`, ['#','Memo','Date','Supplier','Product','Qty','Rate','Amount'], rows);
-    }
-
-    renderPurchaseReport = function() {
-      const tbody = document.getElementById('purReportTableBody');
-      if (!tbody) return;
-      const rows = getFilteredPurchasesForReport();
-      document.getElementById('prpCount').textContent = rows.length;
-      document.getElementById('prpQty').textContent = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
-      document.getElementById('prpTotal').textContent = fmt(rows.reduce((s, r) => s + Number(r.total || 0), 0));
-
-      const q = (document.getElementById('purSupplierSearch')?.value || '').trim().toLowerCase();
-      const map = {};
-      rows.forEach(p => {
-        const sup = p.supplier || '-';
-        if (!map[sup]) map[sup] = { name: sup, memos: new Set(), totalQty: 0, total: 0, lastDate: p.date || '' };
-        const memoKey = p.memoNo || (sup + '|' + p.date);
-        map[sup].memos.add(memoKey);
-        map[sup].totalQty += Number(p.qty || 0);
-        map[sup].total += Number(p.total || 0);
-        if ((p.date || '') > map[sup].lastDate) map[sup].lastDate = p.date || '';
-      });
-      const list = Object.values(map).filter(s => !q || s.name.toLowerCase().includes(q));
-      tbody.innerHTML = list.length ? list.map(s => {
-        const safe = s.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        return `<tr>
-          <td><button class="btn btn-secondary btn-sm" onclick="openSupplierHistory('${safe}')">${s.name}</button></td>
-          <td>${s.memos.size}</td>
-          <td>${s.totalQty}</td>
-          <td><strong>${fmt(s.total)}</strong></td>
-          <td>${s.lastDate || '-'}</td>
-          <td><button class="btn btn-secondary btn-sm" onclick="openSupplierHistory('${safe}')">History</button></td>
-        </tr>`;
-      }).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No purchases in this period.</td></tr>';
-    };
-
-    renderPurchaseReport();
-    updateSaleTotals();
-  </script>
-</body></html>`);
+      win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;}h2{margin:0 0 12px 0;color:#0f766e;}table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>${title}</h2><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>${footerHtml}<script>window.onload=function(){window.print();}<\/script></body></html>`);
       win.document.close();
     }
 
