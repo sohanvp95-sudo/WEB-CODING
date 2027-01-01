@@ -1681,7 +1681,7 @@
       saveState(); renderAll();
     }
 
-    function clearReportFilter() { document.getElementById('reportFrom').value = ''; document.getElementById('reportTo').value = ''; renderDashboard(); }
+    function clearReportFilter() { document.getElementById('reportFrom').value = ''; document.getElementById('reportTo').value = ''; salesChartYear = Number(todayStr().slice(0, 4)) || 2027; renderDashboard(); }
     function inRange(d, f, t) { return (!f || d >= f) && (!t || d <= t); }
 
     function renderDashboard() {
@@ -2163,11 +2163,27 @@
       document.getElementById('btnChartLine')?.classList.toggle('active', type === 'line');
       renderMonthlySalesChart();
     }
+    function syncSalesChartYearFromFilter() {
+      const f = document.getElementById('reportFrom')?.value || '';
+      const t = document.getElementById('reportTo')?.value || '';
+      const refDate = f || t;
+      if (refDate && /^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
+        const y = Number(refDate.slice(0, 4));
+        if (!isNaN(y) && y >= 1900 && y <= 2100) {
+          salesChartYear = y;
+        }
+      }
+    }
+
     function renderMonthlySalesChart() {
+      syncSalesChartYearFromFilter();
       const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
       const totals = Array(12).fill(0);
+      const f = document.getElementById('reportFrom')?.value || '';
+      const t = document.getElementById('reportTo')?.value || '';
       (state.sales || []).forEach(s => {
         if (!s.date) return;
+        if ((f || t) && !inRange(s.date, f, t)) return;
         const parts = s.date.split('-');
         const y = Number(parts[0]);
         const m = Number(parts[1]) - 1;
