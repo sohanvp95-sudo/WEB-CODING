@@ -1681,7 +1681,7 @@
       saveState(); renderAll();
     }
 
-    function clearReportFilter() { document.getElementById('reportFrom').value = ''; document.getElementById('reportTo').value = ''; salesChartYear = Number(todayStr().slice(0, 4)) || 2027; renderDashboard(); }
+    function clearReportFilter() { document.getElementById('reportFrom').value = ''; document.getElementById('reportTo').value = ''; _manualYearOverride = false; salesChartYear = Number(todayStr().slice(0, 4)) || 2027; renderDashboard(); }
     function inRange(d, f, t) { return (!f || d >= f) && (!t || d <= t); }
 
     function renderDashboard() {
@@ -2156,22 +2156,31 @@
       if (num >= 1000) return (num / 1000).toFixed(2) + 'K';
       return num.toFixed(0);
     }
-    function changeSalesYear(delta) { salesChartYear += delta; renderMonthlySalesChart(); }
+    function changeSalesYear(delta) { _manualYearOverride = true; salesChartYear += delta; renderMonthlySalesChart(); }
     function setSalesChartType(type) {
       salesChartType = type;
       document.getElementById('btnChartBar')?.classList.toggle('active', type === 'bar');
       document.getElementById('btnChartLine')?.classList.toggle('active', type === 'line');
       renderMonthlySalesChart();
     }
+    let _manualYearOverride = false;
+    function parseSalesYearMonth(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) return { y: Number(m[1]), mIdx: Number(m[2]) - 1, iso: `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}` };
+      m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+      if (m) return { y: Number(m[3]), mIdx: Number(m[1]) - 1, iso: `${m[3]}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}` };
+      return null;
+    }
     function syncSalesChartYearFromFilter() {
+      if (_manualYearOverride) return;
       const f = document.getElementById('reportFrom')?.value || '';
       const t = document.getElementById('reportTo')?.value || '';
       const refDate = f || t;
-      if (refDate && /^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
-        const y = Number(refDate.slice(0, 4));
-        if (!isNaN(y) && y >= 1900 && y <= 2100) {
-          salesChartYear = y;
-        }
+      const parsed = parseSalesYearMonth(refDate);
+      if (parsed && parsed.y >= 1900 && parsed.y <= 2100) {
+        salesChartYear = parsed.y;
       }
     }
 
@@ -2181,13 +2190,15 @@
       const totals = Array(12).fill(0);
       const f = document.getElementById('reportFrom')?.value || '';
       const t = document.getElementById('reportTo')?.value || '';
+      const fIso = (parseSalesYearMonth(f)?.iso) || f;
+      const tIso = (parseSalesYearMonth(t)?.iso) || t;
       (state.sales || []).forEach(s => {
-        if (!s.date) return;
-        if ((f || t) && !inRange(s.date, f, t)) return;
-        const parts = s.date.split('-');
-        const y = Number(parts[0]);
-        const m = Number(parts[1]) - 1;
-        if (y === salesChartYear && m >= 0 && m < 12) totals[m] += Number(s.total || 0);
+        const parsed = parseSalesYearMonth(s.date);
+        if (!parsed) return;
+        if ((fIso || tIso) && !inRange(parsed.iso, fIso, tIso)) return;
+        if (parsed.y === salesChartYear && parsed.mIdx >= 0 && parsed.mIdx < 12) {
+          totals[parsed.mIdx] += Number(s.total || 0);
+        }
       });
       const yearTotal = totals.reduce((a, b) => a + b, 0);
       let topIdx = 0;
@@ -2808,6 +2819,18 @@
       </tr>`;
     }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No sales yet.</td></tr>';
   };
+
+
+  (function() {
+    ['reportFrom', 'reportTo'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        const handler = () => { _manualYearOverride = false; renderDashboard(); };
+        el.addEventListener('change', handler);
+        el.addEventListener('input', handler);
+      }
+    });
+  })();
 
   // Initial render update
   renderDashboard();
