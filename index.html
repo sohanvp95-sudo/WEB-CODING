@@ -2574,13 +2574,50 @@
     function printMemoPopup() {
       if (!activeMemoInvoice) return;
       const inv = activeMemoInvoice;
-      const rows = inv.items.map((it, i) => [i+1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]);
-      openPrintWindow(`Sylhet Dental Supply - Memo ${inv.invNo} (${inv.customer})`, ['#','Product','Qty','Rate','Amount'], rows, `<div style="margin-top:12px;text-align:right;font-size:13px;"><strong>Total: ${fmt(inv.total)} | Paid: ${fmt(inv.paid)} | Due: ${fmt(inv.due)}</strong></div>`);
+      openMemoPrintWindowBW({
+        docTitle: 'Invoice/Bill',
+        billToLabel: 'Bill To',
+        partyLabel: 'Customer Name',
+        partyName: inv.customer,
+        invoiceNo: inv.invNo,
+        memoNo: inv.invNo,
+        date: inv.date,
+        soldBy: 'Md Jabed Hossain',
+        headers: ['#', 'Product', 'Qty', 'Rate', 'Amount'],
+        rows: (inv.items || []).map((it, i) => [i + 1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]),
+        summaryRows: [
+          { label: 'Subtotal:', value: fmt(inv.subtotal) },
+          { label: 'Discount:', value: fmt(inv.discount) },
+          { label: 'Net Total:', value: fmt(inv.total), bold: true },
+          { label: 'Paid:', value: fmt(inv.paid) },
+          { label: 'Due:', value: fmt(inv.due), bold: true }
+        ],
+        filename: `memo-${inv.invNo}`
+      });
     }
     function exportMemoPdf() {
       if (!activeMemoInvoice) return;
       const inv = activeMemoInvoice;
-      downloadPdfFile(`Sylhet Dental Supply - Memo ${inv.invNo} (${inv.customer})`, `memo-${inv.invNo}`, ['#','Product','Qty','Rate','Amount'], inv.items.map((it, i) => [i+1, it.name, it.qty, it.saleRate, it.subtotal]), [`Subtotal: ${fmt(inv.subtotal)}`, `Discount: ${fmt(inv.discount)}`, `Net Total: ${fmt(inv.total)}`, `Paid: ${fmt(inv.paid)}`, `Due: ${fmt(inv.due)}`]);
+      downloadMemoPdfBW({
+        docTitle: 'Invoice/Bill',
+        billToLabel: 'Bill To',
+        partyLabel: 'Customer Name',
+        partyName: inv.customer,
+        invoiceNo: inv.invNo,
+        memoNo: inv.invNo,
+        date: inv.date,
+        soldBy: 'Md Jabed Hossain',
+        headers: ['#', 'Product', 'Qty', 'Rate', 'Amount'],
+        rows: (inv.items || []).map((it, i) => [i + 1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]),
+        summaryRows: [
+          { label: 'Subtotal:', value: fmt(inv.subtotal) },
+          { label: 'Discount:', value: fmt(inv.discount) },
+          { label: 'Net Total:', value: fmt(inv.total), bold: true },
+          { label: 'Paid:', value: fmt(inv.paid) },
+          { label: 'Due:', value: fmt(inv.due), bold: true }
+        ],
+        filename: `memo-${inv.invNo}`
+      });
     }
     function exportMemoExcel() {
       if (!activeMemoInvoice) return;
@@ -3125,14 +3162,45 @@
     function printPurMemoPopup() {
       if (!_activePurMemoObj) return;
       const m = _activePurMemoObj;
-      const rows = m.items.map((it, i) => [i+1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]);
-      openPrintWindow(`Sylhet Dental Supply - Purchase Memo ${m.memoNo} (${m.supplier})`, ['#','Date','Product','Qty','Rate','Amount'], rows, `<div style="margin-top:12px;text-align:right;font-size:13px;"><strong>Total Qty: ${m.totalQty} | Total Amount: ${fmt(m.total)}</strong></div>`);
+      openMemoPrintWindowBW({
+        docTitle: 'Purchase Memo',
+        billToLabel: 'Supplier Info',
+        partyLabel: 'Supplier Name',
+        partyName: m.supplier,
+        invoiceNo: m.memoNo,
+        memoNo: m.memoNo,
+        date: m.date,
+        soldBy: 'Md Jabed Hossain',
+        headers: ['#', 'Date', 'Product', 'Qty', 'Rate', 'Amount'],
+        rows: (m.items || []).map((it, i) => [i + 1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]),
+        summaryRows: [
+          { label: 'Total Qty:', value: String(m.totalQty) },
+          { label: 'Total Amount:', value: fmt(m.total), bold: true }
+        ],
+        filename: `pur-memo-${m.memoNo}`
+      });
     }
 
     function exportPurMemoPdf() {
       if (!_activePurMemoObj) return;
       const m = _activePurMemoObj;
-      downloadPdfFile(`Sylhet Dental Supply - Purchase Memo ${m.memoNo} (${m.supplier})`, `pur-memo-${m.memoNo}`, ['#','Date','Product','Qty','Rate','Amount'], m.items.map((it, i) => [i+1, it.date, it.productName, it.qty, it.rate, it.total]), [`Supplier: ${m.supplier}`, `Date: ${m.date}`, `Total Qty: ${m.totalQty}`, `Total Amount: ${fmt(m.total)}`]);
+      downloadMemoPdfBW({
+        docTitle: 'Purchase Memo',
+        billToLabel: 'Supplier Info',
+        partyLabel: 'Supplier Name',
+        partyName: m.supplier,
+        invoiceNo: m.memoNo,
+        memoNo: m.memoNo,
+        date: m.date,
+        soldBy: 'Md Jabed Hossain',
+        headers: ['#', 'Date', 'Product', 'Qty', 'Rate', 'Amount'],
+        rows: (m.items || []).map((it, i) => [i + 1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]),
+        summaryRows: [
+          { label: 'Total Qty:', value: String(m.totalQty) },
+          { label: 'Total Amount:', value: fmt(m.total), bold: true }
+        ],
+        filename: `pur-memo-${m.memoNo}`
+      });
     }
 
     function exportPurMemoExcel() {
@@ -3301,7 +3369,12 @@
   })();
 
   // Initial render update
+  window.printMemoPopup = printMemoPopup;
+  window.exportMemoPdf = exportMemoPdf;
+  window.printPurMemoPopup = printPurMemoPopup;
+  window.exportPurMemoPdf = exportPurMemoPdf;
   renderDashboard();
+
 </script>
 
 </body>
