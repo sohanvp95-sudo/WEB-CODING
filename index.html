@@ -2055,7 +2055,475 @@
       const thead = headers.map(h => `<th>${h}</th>`).join('');
       const tbody = rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}" style="text-align:center;">No data</td></tr>`;
       win.document.write(`<!DOCTYPE html><html><head><title>${title}</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#0f172a;}h2{margin:0 0 12px 0;color:#0f766e;}table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}th{background:#f1f5f9;}</style></head><body><h2>${title}</h2><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>${footerHtml}<script>window.onload=function(){window.print();}<\/script>
-  </body></html>`);
+  
+<script>
+  // === BLACK & WHITE PROFESSIONAL MEMO DESIGN (SALE & PURCHASE PRINT + PDF) ===
+  function openMemoPrintWindowBW(opts) {
+    const {
+      docTitle = 'Invoice/Bill',
+      billToLabel = 'Bill To',
+      partyLabel = 'Customer Name',
+      partyName = '-',
+      invoiceNo = '-',
+      memoNo = '-',
+      date = '-',
+      soldBy = 'Md Jabed Hossain',
+      headers = [],
+      rows = [],
+      summaryRows = [],
+      filename = 'memo'
+    } = opts;
+
+    const win = window.open('', '_blank', 'width=900,height=780');
+    if (!win) { alert('Please allow pop-ups in your browser to print.'); return; }
+
+    const thead = headers.map((h, i) => {
+      const align = (i >= headers.length - 3 && i > 1) ? 'right' : (i === 0 ? 'center' : 'left');
+      return `<th style="text-align:${align};">${h}</th>`;
+    }).join('');
+
+    const tbody = rows.length
+      ? rows.map(r => `<tr>${r.map((c, i) => {
+          const align = (i >= r.length - 3 && i > 1) ? 'right' : (i === 0 ? 'center' : 'left');
+          return `<td style="text-align:${align};">${c}</td>`;
+        }).join('')}</tr>`).join('')
+      : `<tr><td colspan="${headers.length}" style="text-align:center;padding:18px;">No items</td></tr>`;
+
+    const summaryHtml = summaryRows.map(sr => `
+      <tr class="${sr.bold ? 'sum-bold' : ''}">
+        <td class="sum-label">${sr.label}</td>
+        <td class="sum-val">${sr.value}</td>
+      </tr>
+    `).join('');
+
+    win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>${filename}</title>
+  <style>
+    * { box-sizing: border-box; color: #000000 !important; }
+    body {
+      margin: 0; padding: 24px; background: #ffffff;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      font-size: 12.5px; color: #000;
+    }
+    .memo-sheet {
+      max-width: 780px; margin: 0 auto; background: #fff;
+      border: 1.5px solid #000; padding: 0;
+    }
+    .memo-top {
+      text-align: center; padding: 18px 16px 12px 16px;
+      border-bottom: 2px solid #000;
+    }
+    .memo-company {
+      margin: 0; font-size: 28px; font-weight: 900;
+      letter-spacing: 1.5px; text-transform: uppercase; color: #000;
+    }
+    .memo-tagline {
+      margin: 4px 0 0 0; font-size: 13.5px;
+      font-family: Georgia, 'Times New Roman', serif;
+      letter-spacing: 0.3px; color: #000;
+    }
+    .memo-info-grid {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 12px 16px 14px 16px; gap: 20px;
+      border-bottom: 1.5px solid #000;
+    }
+    .bill-to-col { width: 52%; }
+    .bill-to-box {
+      border: 1.5px solid #000; padding: 3px 8px;
+      font-size: 13px; font-weight: 700; margin-bottom: 6px;
+      background: #fff;
+    }
+    .party-line {
+      font-size: 13px; padding: 2px 4px;
+    }
+    .party-line strong { display: inline-block; min-width: 118px; }
+    .meta-col { width: 44%; }
+    .meta-title {
+      text-align: center; font-size: 14px; font-weight: 700;
+      margin-bottom: 6px; border-bottom: 1px solid #000; padding-bottom: 2px;
+    }
+    .meta-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .meta-table td { border: none; padding: 2px 4px; vertical-align: top; }
+    .meta-table td.ml { font-weight: 700; width: 92px; white-space: nowrap; }
+    .meta-table td.mc { width: 10px; text-align: center; font-weight: 700; }
+
+    .items-wrap { padding: 0; }
+    table.items-tbl {
+      width: 100%; border-collapse: collapse; font-size: 12.5px;
+    }
+    table.items-tbl th, table.items-tbl td {
+      border: 1px solid #000; padding: 6px 8px;
+    }
+    table.items-tbl th {
+      background: #fff; font-weight: 800; text-transform: uppercase;
+      font-size: 11.5px; border-top: none;
+    }
+    table.items-tbl tr td:first-child, table.items-tbl tr th:first-child { border-left: none; }
+    table.items-tbl tr td:last-child, table.items-tbl tr th:last-child { border-right: none; }
+
+    .bottom-grid {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      padding: 12px 16px 10px 16px; gap: 16px;
+    }
+    .note-box {
+      width: 50%; font-size: 11.5px; padding-top: 6px;
+    }
+    .sum-tbl {
+      width: 46%; border-collapse: collapse; font-size: 12.5px;
+    }
+    .sum-tbl td {
+      border: 1px solid #000; padding: 5px 8px;
+    }
+    .sum-tbl td.sum-label { font-weight: 600; text-align: right; width: 55%; }
+    .sum-tbl td.sum-val { font-weight: 700; text-align: right; width: 45%; }
+    .sum-tbl tr.sum-bold td { font-weight: 900; font-size: 13.5px; border-width: 1.5px; }
+
+    .sig-row {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      padding: 36px 24px 16px 24px;
+    }
+    .sig-box {
+      width: 180px; text-align: center; border-top: 1px solid #000;
+      padding-top: 5px; font-size: 12px; font-weight: 700;
+    }
+    .memo-footer {
+      border-top: 1px solid #000; text-align: center;
+      padding: 6px 12px; font-size: 11px;
+    }
+    @media print {
+      body { padding: 0; }
+      .memo-sheet { max-width: none; border: 1.5px solid #000; }
+    }
+  </style>
+</head>
+<body>
+  <div class="memo-sheet">
+    <div class="memo-top">
+      <h1 class="memo-company">SYLHET DENTAL SUPPLY</h1>
+      <div class="memo-tagline">That's The Company You Can Trust</div>
+    </div>
+
+    <div class="memo-info-grid">
+      <div class="bill-to-col">
+        <div class="bill-to-box">${billToLabel}</div>
+        <div class="party-line"><strong>${partyLabel} :</strong> ${partyName}</div>
+      </div>
+      <div class="meta-col">
+        <div class="meta-title">${docTitle}</div>
+        <table class="meta-table">
+          <tr><td class="ml">Invoice No</td><td class="mc">:</td><td>${invoiceNo}</td></tr>
+          <tr><td class="ml">Memo No</td><td class="mc">:</td><td>${memoNo}</td></tr>
+          <tr><td class="ml">Date</td><td class="mc">:</td><td>${date}</td></tr>
+          <tr><td class="ml">Sold By</td><td class="mc">:</td><td>${soldBy}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="items-wrap">
+      <table class="items-tbl">
+        <thead><tr>${thead}</tr></thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>
+
+    <div class="bottom-grid">
+      <div class="note-box">
+        <strong>Terms &amp; Conditions:</strong><br/>
+        • Goods once sold will be returned only as per shop policy.<br/>
+        • Please check products and quantity before leaving.<br/>
+        • Thank you for your business!
+      </div>
+      <table class="sum-tbl">
+        <tbody>${summaryHtml}</tbody>
+      </table>
+    </div>
+
+    <div class="sig-row">
+      <div class="sig-box">Customer Signature</div>
+      <div class="sig-box">Authorized Signature</div>
+    </div>
+
+    <div class="memo-footer">
+      SYLHET DENTAL SUPPLY &bull; That's The Company You Can Trust
+    </div>
+  </div>
+  <script>window.onload = function() { window.print(); };<\/script>
+</body>
+</html>`);
+    win.document.close();
+  }
+
+  function downloadMemoPdfBW(opts) {
+    if (!(window.jspdf && window.jspdf.jsPDF)) {
+      openMemoPrintWindowBW(opts);
+      return;
+    }
+    const {
+      docTitle = 'Invoice/Bill',
+      billToLabel = 'Bill To',
+      partyLabel = 'Customer Name',
+      partyName = '-',
+      invoiceNo = '-',
+      memoNo = '-',
+      date = '-',
+      soldBy = 'Md Jabed Hossain',
+      headers = [],
+      rows = [],
+      summaryRows = [],
+      filename = 'memo'
+    } = opts;
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 12;
+    const contentW = pageW - margin * 2;
+
+    doc.setDrawColor(0, 0, 0);
+    doc.setTextColor(0, 0, 0);
+
+    // Outer border top section
+    doc.setLineWidth(0.5);
+    doc.rect(margin, margin, contentW, 255);
+
+    // Header
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.text('SYLHET DENTAL SUPPLY', pageW / 2, margin + 12, { align: 'center' });
+
+    doc.setFont('times', 'normal');
+    doc.setFontSize(11);
+    doc.text("That's The Company You Can Trust", pageW / 2, margin + 18.5, { align: 'center' });
+
+    // Horizontal divider under header
+    const yHeaderEnd = margin + 23;
+    doc.setLineWidth(0.6);
+    doc.line(margin, yHeaderEnd, margin + contentW, yHeaderEnd);
+
+    // Left: Bill To box
+    doc.setLineWidth(0.4);
+    doc.rect(margin + 5, yHeaderEnd + 4, 82, 7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(billToLabel, margin + 8, yHeaderEnd + 9);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(`${partyLabel} :`, margin + 6, yHeaderEnd + 17.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(String(partyName || '-'), margin + 35, yHeaderEnd + 17.5, { maxWidth: 58 });
+
+    // Right: Invoice/Bill meta
+    const rightX = margin + 112;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.text(docTitle, margin + contentW - 42, yHeaderEnd + 8.5, { align: 'center' });
+    doc.setLineWidth(0.3);
+    doc.line(rightX, yHeaderEnd + 10.5, margin + contentW - 5, yHeaderEnd + 10.5);
+
+    const metaItems = [
+      ['Invoice No', invoiceNo],
+      ['Memo No', memoNo],
+      ['Date', date],
+      ['Sold By', soldBy]
+    ];
+    let my = yHeaderEnd + 16;
+    doc.setFontSize(9.5);
+    metaItems.forEach(([lbl, val]) => {
+      doc.setFont('helvetica', 'bold');
+      doc.text(lbl, rightX, my);
+      doc.text(':', rightX + 22, my);
+      doc.setFont('helvetica', 'normal');
+      doc.text(String(val || '-'), rightX + 26, my);
+      my += 5.2;
+    });
+
+    const yMetaEnd = yHeaderEnd + 36;
+    doc.setLineWidth(0.5);
+    doc.line(margin, yMetaEnd, margin + contentW, yMetaEnd);
+
+    // Table (Pure Black & White)
+    doc.autoTable({
+      startY: yMetaEnd,
+      margin: { left: margin, right: margin },
+      head: [headers],
+      body: rows.length ? rows : [headers.map(() => '-')],
+      theme: 'grid',
+      styles: {
+        fontSize: 9,
+        textColor: [0, 0, 0],
+        lineColor: [0, 0, 0],
+        lineWidth: 0.25,
+        fillColor: [255, 255, 255],
+        cellPadding: 2.5
+      },
+      headStyles: {
+        fillColor: [255, 255, 255],
+        textColor: [0, 0, 0],
+        fontStyle: 'bold',
+        lineColor: [0, 0, 0],
+        lineWidth: 0.35
+      },
+      alternateRowStyles: { fillColor: [255, 255, 255] }
+    });
+
+    let afterY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : yMetaEnd + 20) + 6;
+    if (afterY > 215) {
+      doc.addPage();
+      afterY = 20;
+    }
+
+    // Left Terms
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.text('Terms & Conditions:', margin + 5, afterY + 3);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text('• Goods once sold will be returned only as per shop policy.', margin + 5, afterY + 8);
+    doc.text('• Please check products and quantity before leaving.', margin + 5, afterY + 12.5);
+    doc.text('• Thank you for your business!', margin + 5, afterY + 17);
+
+    // Right Summary Table (Pure B&W)
+    doc.autoTable({
+      startY: afterY,
+      margin: { left: margin + 106, right: margin + 5 },
+      body: summaryRows.map(sr => [sr.label, sr.value]),
+      theme: 'grid',
+      styles: {
+        fontSize: 9,
+        textColor: [0, 0, 0],
+        lineColor: [0, 0, 0],
+        lineWidth: 0.25,
+        fillColor: [255, 255, 255],
+        cellPadding: 2
+      },
+      columnStyles: {
+        0: { halign: 'right', fontStyle: 'bold', cellWidth: 42 },
+        1: { halign: 'right', cellWidth: 33 }
+      }
+    });
+
+    // Signatures at bottom
+    const sigY = 250;
+    doc.setLineWidth(0.3);
+    doc.line(margin + 12, sigY, margin + 62, sigY);
+    doc.line(margin + contentW - 62, sigY, margin + contentW - 12, sigY);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.text('Customer Signature', margin + 37, sigY + 4.5, { align: 'center' });
+    doc.text('Authorized Signature', margin + contentW - 37, sigY + 4.5, { align: 'center' });
+
+    // Footer line
+    doc.setLineWidth(0.3);
+    doc.line(margin, 259, margin + contentW, 259);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text("SYLHET DENTAL SUPPLY  •  That's The Company You Can Trust", pageW / 2, 263.5, { align: 'center' });
+
+    doc.save(filename + '.pdf');
+  }
+
+  // Override Sale Memo Print & PDF
+  printMemoPopup = function() {
+    if (!activeMemoInvoice) return;
+    const inv = activeMemoInvoice;
+    openMemoPrintWindowBW({
+      docTitle: 'Invoice/Bill',
+      billToLabel: 'Bill To',
+      partyLabel: 'Customer Name',
+      partyName: inv.customer,
+      invoiceNo: inv.invNo,
+      memoNo: inv.invNo,
+      date: inv.date,
+      soldBy: 'Md Jabed Hossain',
+      headers: ['#', 'Product', 'Qty', 'Rate', 'Amount'],
+      rows: (inv.items || []).map((it, i) => [i + 1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]),
+      summaryRows: [
+        { label: 'Subtotal:', value: fmt(inv.subtotal) },
+        { label: 'Discount:', value: fmt(inv.discount) },
+        { label: 'Net Total:', value: fmt(inv.total), bold: true },
+        { label: 'Paid:', value: fmt(inv.paid) },
+        { label: 'Due:', value: fmt(inv.due), bold: true }
+      ],
+      filename: `memo-${inv.invNo}`
+    });
+  };
+
+  exportMemoPdf = function() {
+    if (!activeMemoInvoice) return;
+    const inv = activeMemoInvoice;
+    downloadMemoPdfBW({
+      docTitle: 'Invoice/Bill',
+      billToLabel: 'Bill To',
+      partyLabel: 'Customer Name',
+      partyName: inv.customer,
+      invoiceNo: inv.invNo,
+      memoNo: inv.invNo,
+      date: inv.date,
+      soldBy: 'Md Jabed Hossain',
+      headers: ['#', 'Product', 'Qty', 'Rate', 'Amount'],
+      rows: (inv.items || []).map((it, i) => [i + 1, it.name, it.qty, fmt(it.saleRate), fmt(it.subtotal)]),
+      summaryRows: [
+        { label: 'Subtotal:', value: fmt(inv.subtotal) },
+        { label: 'Discount:', value: fmt(inv.discount) },
+        { label: 'Net Total:', value: fmt(inv.total), bold: true },
+        { label: 'Paid:', value: fmt(inv.paid) },
+        { label: 'Due:', value: fmt(inv.due), bold: true }
+      ],
+      filename: `memo-${inv.invNo}`
+    });
+  };
+
+  // Override Purchase Memo Print & PDF
+  printPurMemoPopup = function() {
+    if (!_activePurMemoObj) return;
+    const m = _activePurMemoObj;
+    openMemoPrintWindowBW({
+      docTitle: 'Purchase Memo',
+      billToLabel: 'Supplier Info',
+      partyLabel: 'Supplier Name',
+      partyName: m.supplier,
+      invoiceNo: m.memoNo,
+      memoNo: m.memoNo,
+      date: m.date,
+      soldBy: 'Md Jabed Hossain',
+      headers: ['#', 'Date', 'Product', 'Qty', 'Rate', 'Amount'],
+      rows: (m.items || []).map((it, i) => [i + 1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]),
+      summaryRows: [
+        { label: 'Total Qty:', value: String(m.totalQty) },
+        { label: 'Total Amount:', value: fmt(m.total), bold: true }
+      ],
+      filename: `pur-memo-${m.memoNo}`
+    });
+  };
+
+  exportPurMemoPdf = function() {
+    if (!_activePurMemoObj) return;
+    const m = _activePurMemoObj;
+    downloadMemoPdfBW({
+      docTitle: 'Purchase Memo',
+      billToLabel: 'Supplier Info',
+      partyLabel: 'Supplier Name',
+      partyName: m.supplier,
+      invoiceNo: m.memoNo,
+      memoNo: m.memoNo,
+      date: m.date,
+      soldBy: 'Md Jabed Hossain',
+      headers: ['#', 'Date', 'Product', 'Qty', 'Rate', 'Amount'],
+      rows: (m.items || []).map((it, i) => [i + 1, it.date, it.productName, it.qty, fmt(it.rate), fmt(it.total)]),
+      summaryRows: [
+        { label: 'Total Qty:', value: String(m.totalQty) },
+        { label: 'Total Amount:', value: fmt(m.total), bold: true }
+      ],
+      filename: `pur-memo-${m.memoNo}`
+    });
+  };
+</script>
+
+</body></html>`);
       win.document.close();
     }
 
